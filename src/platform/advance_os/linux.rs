@@ -26,7 +26,7 @@ pub(crate) fn check_linux_ppfeaturemask() -> (String, &'static str, egui::Color3
             egui::Color32::from_rgb(80, 210, 120),
         ),
         Some(mask) => (
-            format!("0x{:08X} (need amdgpu.ppfeaturemask=0xffffffff)", mask),
+            format!("0x{:08X} (need amdgpu.ppfeaturemask=0xfffd7fff)", mask),
             "LOCKED",
             egui::Color32::from_rgb(245, 75, 95),
         ),
@@ -329,7 +329,7 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
     let grub_snippet = concat!(
         r#"if [ -f /etc/default/grub ] && ! grep -q 'amdgpu\.ppfeaturemask=' /etc/default/grub; then "#,
         r#"cp -n /etc/default/grub /etc/default/grub.navitune.bak 2>/dev/null || true; "#,
-        r#"sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 amdgpu.ppfeaturemask=0xffffffff"/' /etc/default/grub; "#,
+        r#"sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 amdgpu.ppfeaturemask=0xfffd7fff"/' /etc/default/grub; "#,
         r#"if command -v update-grub >/dev/null 2>&1; then update-grub; "#,
         r#"elif command -v grub2-mkconfig >/dev/null 2>&1; then grub2-mkconfig -o /boot/grub2/grub.cfg; fi; "#,
         r#"fi"#

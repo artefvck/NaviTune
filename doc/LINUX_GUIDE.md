@@ -6,9 +6,9 @@ NaviTune provides native `amdgpu` sysfs inspection, live hardware telemetry, per
 
 By default, the Linux `amdgpu` driver restricts OverDrive and soft `pp_table` writes unless bit `0x4000` (`PP_OVERDRIVE_MASK`) is enabled in `ppfeaturemask`.
 
-1. Edit `/etc/default/grub` and append `amdgpu.ppfeaturemask=0xffffffff` to `GRUB_CMDLINE_LINUX_DEFAULT`:
+1. Edit `/etc/default/grub` and append `amdgpu.ppfeaturemask=0xfffd7fff` to `GRUB_CMDLINE_LINUX_DEFAULT`:
    ```bash
-   GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdgpu.ppfeaturemask=0xffffffff"
+   GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdgpu.ppfeaturemask=0xfffd7fff"
    ```
 2. Regenerate GRUB configuration and reboot:
    ```bash
