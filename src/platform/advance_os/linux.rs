@@ -330,14 +330,20 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
         r#"fi"#
     );
 
+    let sysfs_cur = format!("/sys/class/drm/{}/device/pp_table", card);
+    let save_stock = if !std::path::Path::new("/etc/navitune/stock_pp_table.bin").exists() && std::path::Path::new(&sysfs_cur).exists() {
+        format!("[ -f /etc/navitune/stock_pp_table.bin ] || cp {} /etc/navitune/stock_pp_table.bin && ", sysfs_cur)
+    } else {
+        String::new()
+    };
     let self_bin_install = std::env::current_exe()
         .ok()
         .filter(|p| p.exists() && p != std::path::Path::new("/usr/bin/navitune") && p != std::path::Path::new("/usr/local/bin/navitune"))
         .map(|p| format!("install -m 0755 '{}' /usr/local/bin/navitune && ", p.display().to_string().replace('\'', "'\\''")))
         .unwrap_or_default();
     let script = format!(
-        "{}mkdir -p /etc/navitune /usr/local/sbin && rm -f /etc/udev/rules.d/99-navitune-pptable.rules /etc/xppt/pp_table.bin && install -m 0644 {} /etc/navitune/ppt_override.cfg && install -m 0755 {} /usr/local/sbin/navitune-apply-ppt.sh && install -m 0644 {} /etc/systemd/system/xppt-pptable.service && udevadm control --reload-rules && systemctl daemon-reload && systemctl enable xppt-pptable.service && {}",
-        self_bin_install,
+        "{}mkdir -p /etc/navitune /usr/local/sbin && {}rm -f /etc/udev/rules.d/99-navitune-pptable.rules /etc/xppt/pp_table.bin && install -m 0644 {} /etc/navitune/ppt_override.cfg && install -m 0755 {} /usr/local/sbin/navitune-apply-ppt.sh && install -m 0644 {} /etc/systemd/system/xppt-pptable.service && udevadm control --reload-rules && systemctl daemon-reload && systemctl enable xppt-pptable.service && {}",
+        self_bin_install, save_stock,
         tmp_cfg, tmp_apply, tmp_unit, grub_snippet
     );
 
