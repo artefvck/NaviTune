@@ -62,7 +62,7 @@ This produces:
 
 ### Install `.deb` Package
 ```bash
-sudo apt install ./dist/navitune_1.0.0_amd64.deb
+sudo apt install ./dist/navitune_1.0.2_amd64.deb
 navitune
 ```
 
