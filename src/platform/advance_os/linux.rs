@@ -202,7 +202,8 @@ fn run_privileged_in_terminal_or_pkexec(title: &str, raw_cmd: &str) -> Result<bo
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn write_linux_sysfs_ppt(ppt_bytes: &[u8], selected_label: &str, gfx_range: [i32; 2]) -> Result<String, String> {
+pub(crate) fn write_linux_sysfs_ppt(app: &crate::PowerPlayApp, selected_label: &str, gfx_range: [i32; 2]) -> Result<String, String> {
+    let ppt_bytes = &app.raw_buffer;
     if crate::ppt_arch::PptArch::detect(ppt_bytes) == crate::ppt_arch::PptArch::Unknown {
         return Err("Refusing to write: buffer is not a valid AMD PowerPlayTable.".into());
     }
@@ -211,7 +212,7 @@ pub(crate) fn write_linux_sysfs_ppt(ppt_bytes: &[u8], selected_label: &str, gfx_
     if !std::path::Path::new(&sysfs_path).exists() {
         return Err(format!("{} not found (is amdgpu loaded?)", sysfs_path));
     }
-    let cur_bytes = std::fs::read(&sysfs_path)
+    let mut cur_bytes = std::fs::read(&sysfs_path)
         .map_err(|e| format!("Failed reading {}: {}", sysfs_path, e))?;
     if cur_bytes.len() != ppt_bytes.len() {
         return Err(format!(
@@ -219,8 +220,23 @@ pub(crate) fn write_linux_sysfs_ppt(ppt_bytes: &[u8], selected_label: &str, gfx_
             sysfs_path, cur_bytes.len(), ppt_bytes.len()
         ));
     }
+    let mut patched_cnt = 0usize;
+    if app.baseline_buffer.len() == ppt_bytes.len() {
+        for i in 0..ppt_bytes.len() {
+            if ppt_bytes[i] != app.baseline_buffer[i] {
+                cur_bytes[i] = ppt_bytes[i];
+                patched_cnt += 1;
+            }
+        }
+        if patched_cnt == 0 {
+            return Err("No modified bytes vs baseline ? nothing to patch onto live pp_table.".into());
+        }
+    } else {
+        cur_bytes.copy_from_slice(ppt_bytes);
+        patched_cnt = ppt_bytes.len();
+    }
     let tmp_bin = "/tmp/navitune_live_pp_table.bin";
-    std::fs::write(tmp_bin, ppt_bytes).map_err(|e| format!("Write temp failed: {}", e))?;
+    std::fs::write(tmp_bin, &cur_bytes).map_err(|e| format!("Write temp failed: {}", e))?;
 
     let title = format!("NaviTune — Write PPTable to {}", card);
     let od_path = format!("/sys/class/drm/{}/device/pp_od_clk_voltage", card);
@@ -239,11 +255,11 @@ pub(crate) fn write_linux_sysfs_ppt(ppt_bytes: &[u8], selected_label: &str, gfx_
         let _ = run_privileged_in_terminal_or_pkexec(&title, &cmd);
     });
 
-    Ok(format!("Terminal opened to write {} B PPTable to {} (RAM only — resets on reboot)", ppt_bytes.len(), sysfs_path))
+    Ok(format!("Terminal opened to patch {} diff bytes onto live {} (preserves GDDR6 training)", patched_cnt, sysfs_path))
 }
 
 #[cfg(not(target_os = "linux"))]
-pub(crate) fn write_linux_sysfs_ppt(_ppt_bytes: &[u8], _selected_label: &str, _gfx_range: [i32; 2]) -> Result<String, String> {
+pub(crate) fn write_linux_sysfs_ppt(_app: &crate::PowerPlayApp, _selected_label: &str, _gfx_range: [i32; 2]) -> Result<String, String> {
     Err("Direct sysfs pp_table write is only available on Linux.".into())
 }
 
@@ -254,7 +270,7 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
     }
 
     let card = detect_linux_card(selected_label);
-    let cfg_text = crate::io_ppt::format_tuning_cfg(app);
+    let cfg_text = crate::io_ppt::format_diff_tuning_cfg(app)?;
     let tmp_cfg = "/tmp/navitune_ppt_override.cfg";
     std::fs::write(tmp_cfg, &cfg_text).map_err(|e| format!("Failed writing temp config: {}", e))?;
 

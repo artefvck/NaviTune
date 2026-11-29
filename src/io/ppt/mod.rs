@@ -726,6 +726,47 @@ pub fn format_tuning_cfg(app: &crate::PowerPlayApp) -> String {
     ].join("\n") + "\n"
 }
 
+pub fn format_diff_tuning_cfg(app: &crate::PowerPlayApp) -> Result<String, String> {
+    if app.raw_buffer.is_empty() {
+        return Err("No active PowerPlayTable loaded.".into());
+    }
+    if app.baseline_buffer.is_empty() {
+        return Ok(format_tuning_cfg(app));
+    }
+    let mut base = crate::PowerPlayApp::default();
+    base.apply_ppt_bytes(app.baseline_buffer.clone(), "baseline");
+    if base.raw_buffer.is_empty() {
+        return Ok(format_tuning_cfg(app));
+    }
+
+    let full = format_tuning_cfg(app);
+    let base_full = format_tuning_cfg(&base);
+    let mut base_map = std::collections::HashMap::new();
+    for line in base_full.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            base_map.insert(k.trim(), v.trim());
+        }
+    }
+
+    let mut diff_lines = Vec::new();
+    for line in full.lines() {
+        let Some((k, v)) = line.split_once('=') else { continue; };
+        let (key, val) = (k.trim(), v.trim());
+        if key == "arch" {
+            diff_lines.push(line.to_string());
+            continue;
+        }
+        if base_map.get(key).copied() != Some(val) {
+            diff_lines.push(line.to_string());
+        }
+    }
+
+    if diff_lines.len() <= 1 {
+        return Err("No modified tuning parameters detected vs factory baseline ? nothing to install.".into());
+    }
+    Ok(diff_lines.join("\n") + "\n")
+}
+
 pub fn apply_tuning_cfg_to_app(app: &mut crate::PowerPlayApp, cfg_text: &str) -> Result<usize, String> {
     let p_i32 = |v: &str| -> Option<[i32; 2]> {
         let mut it = v.split(',').filter_map(|x| x.trim().parse::<i32>().ok());
