@@ -33,7 +33,7 @@ chmod +x build_linux.sh
 ### C. Unlock `amdgpu` Soft `pp_table` Writes & Boot Persistence
 1. Enable OverDrive bit `0x4000` in `/etc/default/grub`:
    ```bash
-   GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdgpu.ppfeaturemask=0xffffffff"
+   GRUB_CMDLINE_LINUX_DEFAULT="quiet splash amdgpu.ppfeaturemask=0xfffd7fff"
    ```
    Then run `sudo update-grub && sudo reboot`.
 2. **Temporary RAM Test (Reverts on Reboot)**:
