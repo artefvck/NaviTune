@@ -118,6 +118,7 @@ pub(crate) fn restart_windows_gpu_driver(selected_label: &str) -> Result<String,
     use std::os::windows::process::CommandExt;
     use std::process::Command;
     const CREATE_NO_WINDOW: u32 = 0x08000000;
+    const DETACHED_PROCESS: u32 = 0x00000008;
 
     let base = r"HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
     let sub = resolve_windows_amd_subkey(selected_label);
@@ -172,26 +173,28 @@ pub(crate) fn restart_windows_gpu_driver(selected_label: &str) -> Result<String,
         .or(fallback_amd_instance)
         .ok_or_else(|| "No active AMD Display adapter found via pnputil".to_string())?;
 
-    let restart_out = crate::platform::run_cmd_bounded(
-        Command::new("pnputil")
-            .creation_flags(CREATE_NO_WINDOW)
-            .args(["/restart-device", &instance_id]),
-        8000,
-    )
-    .map_err(|e| format!("Failed to execute pnputil /restart-device: {}", e))?;
+    let exe_path = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
 
-    if restart_out.status.success() {
-        Ok(format!("Restarted AMD GPU driver ({})", instance_id))
-    } else {
-        let stderr = String::from_utf8_lossy(&restart_out.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&restart_out.stdout).trim().to_string();
-        let detail = if !stderr.is_empty() { stderr } else { stdout };
-        Err(if detail.is_empty() {
-            "pnputil /restart-device failed (run NaviTune as Administrator)".into()
-        } else {
-            format!("pnputil /restart-device failed: {}", detail)
-        })
+    let bat_path = std::env::temp_dir().join("navitune_gpu_restart.bat");
+    let mut bat = String::from("@echo off\r\ntimeout /t 1 /nobreak >nul\r\n");
+    bat.push_str(&format!("pnputil /restart-device \"{}\"\r\n", instance_id));
+    if !exe_path.is_empty() {
+        bat.push_str("timeout /t 2 /nobreak >nul\r\n");
+        bat.push_str(&format!("start \"\" \"{}\"\r\n", exe_path));
     }
+    bat.push_str("del \"%~f0\" >nul 2>&1\r\n");
+    std::fs::write(&bat_path, bat)
+        .map_err(|e| format!("Failed to write GPU restart helper script: {}", e))?;
+
+    Command::new("cmd")
+        .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
+        .args(["/C", &bat_path.display().to_string()])
+        .spawn()
+        .map_err(|e| format!("Failed to spawn detached GPU restart helper: {}", e))?;
+
+    Ok(format!("Restarting AMD GPU driver ({})...", instance_id))
 }
 
 #[cfg(not(target_os = "windows"))]

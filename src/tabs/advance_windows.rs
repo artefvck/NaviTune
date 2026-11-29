@@ -94,12 +94,7 @@ impl PowerPlayApp {
                             Ok(msg) => {
                                 crate::ui_theme::log_debug("WIN_DRV", &msg);
                                 self.status_msg = msg;
-                                self.refresh_ioreg_gpus();
-                                if prev_sel < self.ioreg_entries.len() {
-                                    self.selected_gpu = prev_sel;
-                                } else if !self.ioreg_entries.is_empty() {
-                                    self.selected_gpu = 0;
-                                }
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                             }
                             Err(err) => self.show_error("Windows GPU Driver Restart Error", &err),
                         }
