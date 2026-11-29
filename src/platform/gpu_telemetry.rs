@@ -162,8 +162,9 @@ pub fn poll_gpu_telemetry() -> GpuTelemetry {
     GpuTelemetry::default()
 }
 
+type AdlSample = (i64, i64, i64, i64, i64, i64, i64, i64);
 #[cfg(target_os = "windows")]
-unsafe fn poll_amd_adl() -> Option<(i64, i64, i64, i64, i64, i64, i64, i64)> {
+unsafe fn poll_amd_adl() -> Option<AdlSample> {
     use std::ffi::{c_char, c_void};
 
     #[link(name = "kernel32")]
@@ -335,7 +336,7 @@ pub fn poll_gpu_telemetry() -> GpuTelemetry {
         let mut max_v = 0i64;
         for i in 0..(count as usize) {
             let item_ptr = buf.as_ptr().add(i * stride + std::mem::size_of::<*const u16>()) as *const PdhFmtCounterValue;
-            let cv = &*item_ptr;
+            let cv = std::ptr::read_unaligned(item_ptr);
             if cv.c_status == 0 {
                 if fmt == PDH_FMT_DOUBLE {
                     acc += cv.val.double_val;
@@ -344,7 +345,7 @@ pub fn poll_gpu_telemetry() -> GpuTelemetry {
                 }
             }
         }
-        if fmt == PDH_FMT_DOUBLE { acc.round() as i64 } else if is_sum { acc.round() as i64 } else { max_v }
+        if fmt == PDH_FMT_DOUBLE || is_sum { acc.round() as i64 } else { max_v }
     }
 
     let mut load_pct = 0i64;
