@@ -229,7 +229,7 @@ pub(crate) fn write_linux_sysfs_ppt(app: &crate::PowerPlayApp, selected_label: &
             }
         }
         if patched_cnt == 0 {
-            return Err("No modified bytes vs baseline ? nothing to patch onto live pp_table.".into());
+            return Err("No modified bytes vs baseline — nothing to patch onto live pp_table.".into());
         }
     } else {
         cur_bytes.copy_from_slice(ppt_bytes);
@@ -293,10 +293,14 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
         "  fi\n",
         "  sleep 1\n",
         "done\n",
+        "NAVITUNE_BIN=\"$(command -v navitune || true)\"\n",
+        "[ -x \"$NAVITUNE_BIN\" ] || [ ! -x /usr/local/bin/navitune ] || NAVITUNE_BIN=/usr/local/bin/navitune\n",
+        "[ -x \"$NAVITUNE_BIN\" ] || [ ! -x /usr/bin/navitune ] || NAVITUNE_BIN=/usr/bin/navitune\n",
+        "[ -x \"$NAVITUNE_BIN\" ] || exit 1\n",
         "for dev in /sys/class/drm/card[0-9]*/device; do\n",
         "  [ -f \"$dev/vendor\" ] && [ -w \"$dev/pp_table\" ] || continue\n",
         "  grep -qi '^0x1002$' \"$dev/vendor\" || continue\n",
-        "  /usr/bin/navitune --apply-cfg \"$CFG_FILE\" --target \"$dev/pp_table\"\n",
+        "  \"$NAVITUNE_BIN\" --apply-cfg \"$CFG_FILE\" --target \"$dev/pp_table\"\n",
         "done\n"
     );
     let tmp_apply = "/tmp/navitune-apply-ppt.sh";
@@ -325,8 +329,14 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
         r#"fi"#
     );
 
+    let self_bin_install = std::env::current_exe()
+        .ok()
+        .filter(|p| p.exists() && p != std::path::Path::new("/usr/bin/navitune") && p != std::path::Path::new("/usr/local/bin/navitune"))
+        .map(|p| format!("install -m 0755 '{}' /usr/local/bin/navitune && ", p.display().to_string().replace('\'', "'\\''")))
+        .unwrap_or_default();
     let script = format!(
-        "mkdir -p /etc/navitune /usr/local/sbin && rm -f /etc/udev/rules.d/99-navitune-pptable.rules /etc/xppt/pp_table.bin && install -m 0644 {} /etc/navitune/ppt_override.cfg && install -m 0755 {} /usr/local/sbin/navitune-apply-ppt.sh && install -m 0644 {} /etc/systemd/system/xppt-pptable.service && udevadm control --reload-rules && systemctl daemon-reload && systemctl enable xppt-pptable.service && {}",
+        "{}mkdir -p /etc/navitune /usr/local/sbin && rm -f /etc/udev/rules.d/99-navitune-pptable.rules /etc/xppt/pp_table.bin && install -m 0644 {} /etc/navitune/ppt_override.cfg && install -m 0755 {} /usr/local/sbin/navitune-apply-ppt.sh && install -m 0644 {} /etc/systemd/system/xppt-pptable.service && udevadm control --reload-rules && systemctl daemon-reload && systemctl enable xppt-pptable.service && {}",
+        self_bin_install,
         tmp_cfg, tmp_apply, tmp_unit, grub_snippet
     );
 
@@ -389,15 +399,28 @@ pub(crate) fn check_linux_ppt_sync(selected_label: &str) -> (String, &'static st
     if live_app.load_bytes_for_path(std::path::Path::new("pp_table.bin"), sysfs_bytes, &sysfs_path).is_err() {
         return ("Failed parsing live sysfs pp_table".into(), "ERROR", egui::Color32::from_rgb(245, 75, 95));
     }
-    let mut expected_app = live_app.clone_tunables_snapshot();
-    if crate::io_ppt::apply_tuning_cfg_to_app(&mut expected_app, &cfg_txt).is_err() {
-        return ("Invalid /etc/navitune/ppt_override.cfg".into(), "CFG ERROR", egui::Color32::from_rgb(245, 75, 95));
+    let live_full = crate::io_ppt::format_tuning_cfg(&live_app);
+    let mut live_map = std::collections::HashMap::new();
+    for line in live_full.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            live_map.insert(k.trim().to_string(), v.trim().to_string());
+        }
     }
-    if live_app.freq_gfx == expected_app.freq_gfx
-        && live_app.volt_gfx == expected_app.volt_gfx
-        && live_app.power_limit_w == expected_app.power_limit_w
-        && live_app.fan_target_temp == expected_app.fan_target_temp
-    {
+    let mut all_match = true;
+    let mut checked_keys = 0usize;
+    for raw in cfg_txt.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') { continue; }
+        let Some((k, v)) = line.split_once('=') else { continue; };
+        let key = k.trim();
+        if key == "arch" || key == "mem_dpm_freq" { continue; }
+        checked_keys += 1;
+        if live_map.get(key).map(|s| s.as_str()) != Some(v.trim()) {
+            all_match = false;
+            break;
+        }
+    }
+    if checked_keys > 0 && all_match {
         (
             format!("{} matches {} ({}..{} MHz, {} mV)", sysfs_path, cfg_path, live_app.freq_gfx[0], live_app.freq_gfx[1], live_app.volt_gfx[1]),
             "VERIFIED MATCH",
@@ -405,7 +428,7 @@ pub(crate) fn check_linux_ppt_sync(selected_label: &str) -> (String, &'static st
         )
     } else {
         (
-            format!("sysfs ({:?} MHz, {} mV) != cfg ({:?} MHz, {} mV)", live_app.freq_gfx, live_app.volt_gfx[1], expected_app.freq_gfx, expected_app.volt_gfx[1]),
+            format!("sysfs ({:?} MHz, {} mV) != {} ({} keys)", live_app.freq_gfx, live_app.volt_gfx[1], cfg_path, checked_keys),
             "PENDING REBOOT",
             egui::Color32::from_rgb(245, 185, 65),
         )

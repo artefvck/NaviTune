@@ -97,7 +97,6 @@ impl PowerPlayApp {
                 let before = self.status_msg.clone();
                 self.complete_save_ppt_to_path(&path);
                 if self.status_msg != before && self.status_msg.starts_with("Saved to ") {
-                    self.baseline_buffer = self.raw_buffer.clone();
                     self.show_save_diff_modal = false;
                 }
             }
@@ -113,7 +112,6 @@ impl PowerPlayApp {
                                 } else {
                                     let tag = format!("[ROM OK | off 0x{:04X} | csum 0x{:02X} | {} B changed | blk {} B]", off, csum, diff_cnt, blk);
                                     self.vbios_buffer = Some(patched_rom);
-                                    self.baseline_buffer = self.raw_buffer.clone();
                                     self.status_msg = format!("Patched {} {}", path.file_name().unwrap_or_default().to_string_lossy(), tag);
                                     crate::ui_theme::log_debug("SAVE", &format!("Modal exported {} {}", path.display(), tag));
                                     self.show_save_diff_modal = false;
@@ -762,7 +760,7 @@ pub fn format_diff_tuning_cfg(app: &crate::PowerPlayApp) -> Result<String, Strin
     }
 
     if diff_lines.len() <= 1 {
-        return Err("No modified tuning parameters detected vs factory baseline ? nothing to install.".into());
+        return Err("No modified tuning parameters detected vs factory baseline — nothing to install.".into());
     }
     Ok(diff_lines.join("\n") + "\n")
 }

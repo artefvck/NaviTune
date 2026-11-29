@@ -162,6 +162,7 @@ pub fn poll_gpu_telemetry() -> GpuTelemetry {
     GpuTelemetry::default()
 }
 
+#[cfg(target_os = "windows")]
 type AdlSample = (i64, i64, i64, i64, i64, i64, i64, i64);
 #[cfg(target_os = "windows")]
 unsafe fn poll_amd_adl() -> Option<AdlSample> {
