@@ -35,9 +35,15 @@ impl PowerPlayApp {
         let (_, safe_uclk_cap, safe_v_cap, _, _) = arch.safe_tune_bounds();
         let state_id = egui::Id::new("smu_calc_sim_state");
         let gen_id = egui::Id::new("smu_calc_last_gen");
+        let force_id = egui::Id::new("smu_calc_force_sync");
         let last_gen = ui.ctx().data(|d| d.get_temp::<u64>(gen_id).unwrap_or(u64::MAX));
+        let force_sync = ui.ctx().data_mut(|d| {
+            let f = d.get_temp::<bool>(force_id).unwrap_or(false);
+            if f { d.insert_temp(force_id, false); }
+            f
+        });
         let mut st = ui.ctx().data(|d| d.get_temp::<SmuCalcState>(state_id).unwrap_or_default());
-        if !st.initialized || last_gen != self.baseline_gen {
+        if !st.initialized || last_gen != self.baseline_gen || force_sync {
             let mut base_app = PowerPlayApp::default();
             if !self.baseline_buffer.is_empty() { base_app.apply_ppt_bytes(self.baseline_buffer.clone(), "baseline"); }
             let bg = if base_app.freq_gfx[1] > 0 { base_app.freq_gfx[1] } else { self.freq_gfx[1].max(500) };
@@ -48,7 +54,9 @@ impl PowerPlayApp {
             st.base_gfx_max_mhz = bg; st.base_gfx_vmax_mv = bv; st.base_uclk_mhz = bu; st.base_ppt_w = bp;
             st.sim_gfx_max_mhz = if self.freq_gfx[1] > 0 { self.freq_gfx[1] } else { bg };
             st.sim_gfx_vmax_mv = if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else { bv };
-            st.sim_offset_c_mv = (self.static_off_c[0] * 1000.0).round() as i32;
+            let fg_i = (st.sim_gfx_max_mhz as f64) / 1000.0;
+            let off_i = (self.static_off_a[0] * fg_i * fg_i + self.static_off_b[0] * fg_i + self.static_off_c[0]) * 1000.0;
+            st.sim_offset_c_mv = off_i.round() as i32;
             let cur_uclk = self.mem_dpm_freq.iter().map(|d| d[0]).max().unwrap_or(0);
             st.sim_uclk_mhz = if cur_uclk > 0 { cur_uclk } else { bu };
             st.sim_fclk_mhz = self.freq_fclk[1];
@@ -63,7 +71,11 @@ impl PowerPlayApp {
             if ui.button("Apply Values to Table").clicked() {
                 self.freq_gfx[1] = st.sim_gfx_max_mhz;
                 if self.volt_gfx[1] > 0 { self.volt_gfx[1] = st.sim_gfx_vmax_mv; }
-                if arch.has_static_vid_coeffs() { self.static_off_c[0] = (st.sim_offset_c_mv as f64) / 1000.0; }
+                if arch.has_static_vid_coeffs() {
+                    let fg_a = (st.sim_gfx_max_mhz as f64) / 1000.0;
+                    let cur_mv = (self.static_off_a[0] * fg_a * fg_a + self.static_off_b[0] * fg_a + self.static_off_c[0]) * 1000.0;
+                    self.static_off_c[0] += ((st.sim_offset_c_mv as f64) - cur_mv) / 1000.0;
+                }
                 if self.freq_fclk[1] > 0 { self.freq_fclk[1] = st.sim_fclk_mhz; self.fclk_boost_freq = st.sim_fclk_mhz; }
                 if self.power_limit_w > 0 { self.power_limit_w = st.sim_ppt_w; }
                 self.sync_fields_to_buffer();
@@ -105,10 +117,13 @@ impl PowerPlayApp {
         });
         let f_ghz = (st.sim_gfx_max_mhz as f64) / 1000.0;
         let has_quad = self.static_volt_a[0].abs() > 1e-7 || self.static_volt_b[0].abs() > 1e-7 || self.static_volt_c[0].abs() > 1e-7;
+        let has_off_quad = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
         let (a, b, c) = (self.static_volt_a[0], self.static_volt_b[0], self.static_volt_c[0]);
+        let (oa, ob, oc) = (self.static_off_a[0], self.static_off_b[0], self.static_off_c[0]);
         let v_curve_mv = (a * f_ghz * f_ghz + b * f_ghz + c) * 1000.0;
+        let v_off_quad_mv = (oa * f_ghz * f_ghz + ob * f_ghz + oc) * 1000.0;
         let v_off_mv = if arch.has_static_vid_coeffs() { st.sim_offset_c_mv as f64 } else { 0.0 };
-        let v_eff_mv = (st.sim_gfx_vmax_mv as f64 + v_off_mv).max(0.0);
+        let v_eff_mv = if has_off_quad { (st.base_gfx_vmax_mv as f64 + v_off_mv).max(0.0) } else { (st.sim_gfx_vmax_mv as f64 + v_off_mv).max(0.0) };
         let ref_v = (st.base_gfx_vmax_mv as f64).max(850.0);
         let ref_f = (st.base_gfx_max_mhz as f64).max(500.0);
         let ref_u = (st.base_uclk_mhz as f64).max(300.0);
@@ -129,6 +144,11 @@ impl PowerPlayApp {
                     ui.label("Quadratic AVFS V(f) @ Fmax");
                     ui.monospace(format!("{:.1} mV (a={:.4}, b={:.4}, c={:.5})", v_curve_mv, a, b, c));
                     ui.colored_label(egui::Color32::from_rgb(130, 195, 255), "0x74E COEFF"); ui.end_row();
+                }
+                if has_off_quad {
+                    ui.label("Voltage Offset ?V(f) @ Fmax");
+                    ui.monospace(format!("{:+.1} mV (a={:.4}, b={:.4}, c={:.5})", v_off_quad_mv, oa, ob, oc));
+                    ui.colored_label(egui::Color32::from_rgb(95, 200, 145), "0x7AA CLASSIC"); ui.end_row();
                 }
                 ui.label("Effective Vmax vs Silicon Cap");
                 ui.monospace(format!("{:.1} mV (offset {:+.1} mV | safe <= {} mV)", v_eff_mv, v_off_mv, safe_v_cap));
