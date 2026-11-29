@@ -142,14 +142,6 @@ pub(super) fn cmd_apply_cfg(cfg_path: &str, sysfs_target: &str) -> Result<(), St
         app.mem_dpm_freq = orig_mem_freq;
         guarded = true;
     }
-    if app.static_off_a[0].abs() > 1e-7 || app.static_off_b[0].abs() > 1e-7 {
-        let warn_msg = "Zeroed quadratic static_off_a/b on Linux runtime sysfs patch while preserving flat offset c (0x7B2)";
-        eprintln!("Warning: {}", warn_msg);
-        crate::ui::theme::append_debug_log("WARN", warn_msg);
-        app.static_off_a[0] = 0.0;
-        app.static_off_b[0] = 0.0;
-        guarded = true;
-    }
     if guarded {
         app.sync_fields_to_buffer();
     }
