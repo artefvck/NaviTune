@@ -23,7 +23,7 @@
 
 1. Open the **Advance -> Linux** tab.
 2. Check active DRM card detection (`/sys/class/drm/cardX/device/pp_table`) in **Linux Status**.
-3. Apply `pp_table` live to `sysfs` for immediate testing, or install `/etc/xppt/pp_table.bin` with the `xppt-pptable.service` `systemd` unit so custom limits persist across reboots.
+3. Click **Write to GPU (sysfs)** for immediate RAM testing, or click **Install** to snapshot `/etc/navitune/stock_pp_table.bin`, write diff-only `/etc/navitune/ppt_override.cfg`, and enable `xppt-pptable.service` (`systemd`) so custom limits reapply cleanly after desktop login.
 
 ### Windows Build & UAC Manifest Notes
 - **`build_windows.ps1`** automatically detects the active Rust host target (`x86_64-pc-windows-gnu` with MinGW-w64 `windres`/`dlltool` or `x86_64-pc-windows-msvc` with `rc.exe`/`link.exe`).

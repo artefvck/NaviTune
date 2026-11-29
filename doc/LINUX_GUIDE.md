@@ -19,15 +19,14 @@ By default, the Linux `amdgpu` driver restricts OverDrive and soft `pp_table` wr
    - **`ppfeaturemask`**: Shows `UNLOCKED` (`0xFFFFFFFF (OverDrive bit 0x4000 ON)`).
    - **`sysfs Target`**: Shows `READY` for `/sys/class/drm/cardX/device/pp_table`.
 
-## 2. Applying & Persisting Soft PowerPlay Tables (`systemd`)
+## 2. Applying & Persisting Diff-Only `.cfg` Overrides (`systemd`)
 
 In **More -> 3. Advance -> Linux**:
-- **Install**: Writes the active PowerPlayTable buffer to `/etc/xppt/pp_table.bin`, applies it directly to `/sys/class/drm/cardX/device/pp_table` (verified via `cmp -s`), and enables `/etc/systemd/system/xppt-pptable.service` so the override reapplies automatically on every boot.
-- **Uninstall**: Disables `xppt-pptable.service`, removes `/etc/xppt/pp_table.bin`, and resets `power_dpm_force_performance_level` to `auto` (reboot to reload stock VBIOS tables).
-- **Config Sync**: Verifies byte-for-byte parity between the editor buffer and the live `sysfs` `pp_table`.
-
-
-> **Note on `sysfs` `pp_table` writes:** Because `amdgpu`'s `pp_table` node requires a single contiguous `write()` syscall of the exact table size (e.g., `2470 B`) and does not support truncation, use `sudo dd if=pp_table.bin of=/sys/class/drm/cardX/device/pp_table bs=65536` rather than `cp` or `>`. Changes written via `sysfs` live purely in kernel RAM and automatically revert to stock VBIOS on reboot unless `xppt-pptable.service` is installed.
+- **Install**: Snapshots the unmodified factory `pp_table` to `/etc/navitune/stock_pp_table.bin` (if not already present), writes **only modified tuning keys** (diff against factory baseline) to `/etc/navitune/ppt_override.cfg`, installs `/usr/local/sbin/navitune-apply-ppt.sh`, and enables `/etc/systemd/system/xppt-pptable.service` (`WantedBy=multi-user.target graphical.target`).
+- **Import Tuning Values Only...**: Loads clocks, voltages, power limits, and fan curves from a donor `.mpt`, `.rom`, `.bin`, `.plist`, or `.reg` onto the currently selected live GPU table without overwriting native VBIOS headers or `stock_pp_table.bin`.
+- **Write to GPU (sysfs)**: Snapshots `/etc/navitune/stock_pp_table.bin` if missing and patches only changed bytes directly onto `/sys/class/drm/cardX/device/pp_table` in kernel RAM (reverts on reboot unless `Install` is enabled).
+- **Uninstall**: Disables `xppt-pptable.service`, removes `/etc/navitune/` (`ppt_override.cfg` & `stock_pp_table.bin`) and `/usr/local/sbin/navitune-apply-ppt.sh`, and resets `power_dpm_force_performance_level` to `auto`.
+- **Config Sync**: Parses live `/sys/class/drm/cardX/device/pp_table` and verifies every key in `/etc/navitune/ppt_override.cfg` matches (`VERIFIED MATCH` vs `PENDING REBOOT`).
 
 ## 3. Live Hardware Telemetry (`sysfs` & `hwmon`)
 
@@ -70,7 +69,7 @@ navitune
 ## 6. Human-Readable `.cfg` In-Place Patching, Direct RAM Write & Power Profiles
 
 In **More -> 3. Advance -> Linux**:
-- **Install (`.cfg` In-Place Patch + `systemd` Service)**: Instead of overwriting `/sys/class/drm/cardX/device/pp_table` with a static binary blob, NaviTune exports all 1:1 UI tuning variables into `/etc/navitune/ppt_override.cfg`. On boot, `xppt-pptable.service` runs `/usr/local/sbin/navitune-apply-ppt.sh`, which:
+- **Install (`.cfg` In-Place Patch + `systemd` Service)**: Instead of overwriting `/sys/class/drm/cardX/device/pp_table` with a static binary blob, NaviTune snapshots `/etc/navitune/stock_pp_table.bin` and exports only diff-modified UI tuning variables into `/etc/navitune/ppt_override.cfg`. On boot, `xppt-pptable.service` runs `/usr/local/sbin/navitune-apply-ppt.sh`, which:
   1. Checks `/proc/cmdline` for emergency bypass flags (`noppt`, `single`, `recovery`, `nomodeset`).
   2. Waits via `loginctl` until a real desktop user session (`UID >= 1000`, skipping the `gdm` / `sddm` / `lightdm` login greeter) is active so the login screen never freezes during display modesetting.
   3. Runs `navitune --apply-cfg /etc/navitune/ppt_override.cfg --target /sys/class/drm/cardX/device/pp_table` to patch the live kernel `pp_table` in-place while preserving native VBIOS headers and cold-boot GDDR6 training parameters, then automatically synchronizes `pp_od_clk_voltage` (`OD_SCLK` / `OD_MCLK`).

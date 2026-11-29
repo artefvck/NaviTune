@@ -37,13 +37,10 @@ chmod +x build_linux.sh
    ```
    Then run `sudo update-grub && sudo reboot`.
 2. **Temporary RAM Test (Reverts on Reboot)**:
-   - Open **More -> 3. Advance -> Linux**, click **Copy sysfs apply command**, and run:
-     ```bash
-     sudo dd if=pp_table.bin of=/sys/class/drm/card1/device/pp_table bs=65536
-     ```
+   - Open **More -> 3. Advance -> Linux** and click **Write to GPU (sysfs)** to snapshot `/etc/navitune/stock_pp_table.bin` (if missing) and patch only modified bytes onto `/sys/class/drm/cardX/device/pp_table`.
 3. **Permanent Boot Persistence (`systemd`)**:
-   - In **More -> 3. Advance -> Linux**, click **Install** (authenticates via `pkexec`), which installs `/etc/xppt/pp_table.bin` and enables `xppt-pptable.service`.
-   - Click **Uninstall** at any time to remove the service and revert to stock VBIOS on next reboot.
+   - In **More -> 3. Advance -> Linux**, click **Install**, which snapshots `/etc/navitune/stock_pp_table.bin`, writes diff-only tuning keys to `/etc/navitune/ppt_override.cfg`, and enables `xppt-pptable.service` (`multi-user.target` + `graphical.target`) to patch `pp_table` after a desktop session (`UID >= 1000`) logs in.
+   - Click **Uninstall** at any time to remove `/etc/navitune/` and `xppt-pptable.service` and revert to stock VBIOS on next reboot.
 
 ---
 

@@ -51,4 +51,4 @@ V(f) = a · f² + b · f + c
 
 ### D. Interactive 2D Plot Drag & Reload Reconstruction
 - **Direct Mouse Drag**: Drag the **`Min`**, **`Mid`**, or **`Max`** handles directly on the 2D quadratic plot in **`Classic`** to adjust frequency (`MHz`) and voltage (`mV`) simultaneously while live-solving `(a, b, c)`.
-- **Reload Persistence**: When reopening a saved PPTable or `.cfg`, NaviTune reconstructs your `Min / Mid / Max` points from the stored `0x7AA` quadratic offset polynomial and saved midpoint frequency (`~/.config/navitune/classic_mid.cfg`).
+- **Reload Persistence & Cross-Sync**: Applying values in `Calc` or `Classic` keeps both tabs synchronized (`Calc <-> Classic`), and reloading a saved PPTable or `.cfg` reconstructs your `Min / Mid / Max` points from the stored `0x7AA` quadratic offset polynomial and saved midpoint frequency (`~/.config/navitune/classic_mid.cfg`).
