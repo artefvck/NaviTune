@@ -121,7 +121,21 @@ impl PowerPlayApp {
             let (fg0, fg1, fg2) = (f0 as f64 / 1000.0, f_mid as f64 / 1000.0, f2 as f64 / 1000.0);
             let t_mid = if f2 > f0 { ((f_mid - f0) as f64 / (f2 - f0) as f64).clamp(0.05, 0.95) } else { 0.48 };
             let (base0, base2) = (bv0 as f64, bv2 as f64);
-            let base1 = base0 + (base2 - base0) * 0.48;
+            let (va, vb, vc) = (self.static_volt_a[0], self.static_volt_b[0], self.static_volt_c[0]);
+            let has_vid = va.abs() > 1e-7 || vb.abs() > 1e-7;
+            let base1 = if has_vid {
+                let q0 = va * fg0 * fg0 + vb * fg0 + vc;
+                let q1 = va * fg1 * fg1 + vb * fg1 + vc;
+                let q2 = va * fg2 * fg2 + vb * fg2 + vc;
+                let span = q2 - q0;
+                if span.abs() > 1e-6 {
+                    base0 + (base2 - base0) * ((q1 - q0) / span).clamp(0.15, 0.85)
+                } else {
+                    base0 + (base2 - base0) * t_mid
+                }
+            } else {
+                base0 + (base2 - base0) * t_mid
+            };
             let eval_off = |fg: f64| (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0;
             let v0_eff = if self.volt_gfx[0] > 0 && self.volt_gfx[0] != bv0 { self.volt_gfx[0] } else if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
             let v2_eff = if self.volt_gfx[1] > 0 && self.volt_gfx[1] != bv2 { self.volt_gfx[1].max(v0_eff) } else if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
@@ -170,9 +184,18 @@ impl PowerPlayApp {
                 self.gpu_clock_curve = true;
                 if arch.has_static_vid_coeffs() {
                     if st.write_to_offset_table {
-                        self.static_off_a[0] = sol_a;
-                        self.static_off_b[0] = sol_b;
-                        self.static_off_c[0] = sol_c;
+                        #[cfg(target_os = "linux")]
+                        {
+                            self.static_off_a[0] = 0.0;
+                            self.static_off_b[0] = 0.0;
+                            self.static_off_c[0] = (delta_v_f64[2] / 1000.0).clamp(-0.120, 0.060);
+                        }
+                        #[cfg(not(target_os = "linux"))]
+                        {
+                            self.static_off_a[0] = sol_a;
+                            self.static_off_b[0] = sol_b;
+                            self.static_off_c[0] = sol_c;
+                        }
                     } else {
                         self.static_volt_a[0] = sol_a;
                         self.static_volt_b[0] = sol_b;
@@ -218,6 +241,13 @@ impl PowerPlayApp {
                         ui.radio_value(&mut st.write_to_offset_table, false, "Write to Base VID Curve (0x74E)");
                     });
                     ui.add_space(4.0);
+                    #[cfg(target_os = "linux")]
+                    if st.write_to_offset_table {
+                        ui.colored_label(egui::Color32::from_rgb(130, 195, 255), format!("Linux Runtime AVFS Mode: Flat offset c = {:+.1} mV (a=0, b=0 prevents SMU11 droop reset)", delta_v_f64[2]));
+                    } else {
+                        ui.monospace(format!("Solved Quadratic: a = {:.6} | b = {:.6} | c = {:.6}", sol_a, sol_b, sol_c));
+                    }
+                    #[cfg(not(target_os = "linux"))]
                     ui.monospace(format!("Solved Quadratic: a = {:.6} | b = {:.6} | c = {:.6}", sol_a, sol_b, sol_c));
                 } else {
                     ui.colored_label(egui::Color32::from_rgb(160, 175, 195), "This architecture uses hardware AVFS/DPM tables; Apply updates Min/Max clock & voltage envelope.");

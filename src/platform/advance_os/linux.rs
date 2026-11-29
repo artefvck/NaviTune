@@ -220,6 +220,11 @@ pub(crate) fn write_linux_sysfs_ppt(app: &crate::PowerPlayApp, selected_label: &
             sysfs_path, cur_bytes.len(), ppt_bytes.len()
         ));
     }
+    let mut safe_buf = ppt_bytes.clone();
+    if crate::ppt_arch::PptArch::detect(&safe_buf) == crate::ppt_arch::PptArch::Rdna2 && safe_buf.len() >= 0x7B2 {
+        safe_buf[0x7AA..0x7B2].fill(0);
+    }
+    let ppt_bytes = &safe_buf;
     let mut patched_cnt = 0usize;
     if app.baseline_buffer.len() == ppt_bytes.len() {
         for i in 0..ppt_bytes.len() {
