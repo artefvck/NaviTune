@@ -9,12 +9,12 @@ Complete step-by-step instructions for installing, building, and applying soft P
 ### A. Install via `.deb` Package (Recommended)
 ```bash
 sudo apt update
-sudo apt install -y ./dist/navitune_1.0.0_amd64.deb
+sudo apt install -y ./dist/navitune_1.0.2_amd64.deb
 navitune
 ```
 *(Or run/install the portable `.tar.gz` binary directly)*:
 ```bash
-tar -xzf dist/NaviTune-1.0.0-Linux-x86_64.tar.gz
+tar -xzf dist/NaviTune-1.0.2-Linux-x86_64.tar.gz
 sudo install -m 0755 navitune /usr/local/bin/navitune
 navitune
 ```
@@ -47,7 +47,7 @@ chmod +x build_linux.sh
 ## 2. Windows 10 / 11
 
 ### A. Run Prebuilt Release Binary
-1. Extract `NaviTune-1.0.0-Windows-x86_64.zip` and run `navitune.exe`.
+1. Extract `NaviTune-1.0.2-Windows-x86_64.zip` and run `navitune.exe`.
 2. **Administrator Privileges**: `navitune.exe` embeds a native Windows UAC `requireAdministrator` manifest so it can directly write to `HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\000X` without manual elevation prompts.
 
 ### B. Build from Source on Windows (PowerShell)
@@ -71,7 +71,7 @@ chmod +x build_linux.sh
 ## 3. macOS (Hackintosh / Intel & Apple Silicon eGPU)
 
 ### A. Install via `.app` Bundle / `.dmg`
-1. Open `dist/NaviTune-1.0.0-macOS-universal.dmg` (or `arm64`/`x86_64`) and drag **NaviTune.app** into `/Applications`.
+1. Open `dist/NaviTune-1.0.2-macOS-universal.dmg` (or `arm64`/`x86_64`) and drag **NaviTune.app** into `/Applications`.
 2. If macOS Gatekeeper warns on an unsigned local build, clear the quarantine attribute:
    ```bash
    xattr -cr /Applications/NaviTune.app

@@ -1,6 +1,6 @@
 [package]
 name = "navitune"
-version = "1.0.0"
+version = "1.0.2"
 edition = "2021"
 license = "MIT"
 description = "Cross-Platform SoftPowerPlayTable (SPPT) Editor for RDNA2"
@@ -33,7 +33,7 @@ strip = true
 [package.metadata.bundle]
 name = "NaviTune"
 identifier = "com.navitune.pptool"
-version = "1.0.0"
+version = "1.0.2"
 resources = []
 copyright = "Copyright (c) 2026 NaviTune Contributors"
 category = "public.app-category.utilities"

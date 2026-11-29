@@ -110,7 +110,7 @@ pub(crate) fn export_macos_injector_kext(ppt_bytes: &[u8], kext_dir: &std::path:
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleGetInfoString</key>
-	<string>RadeonPowerPlayInjector 1.0.0 - NaviTune Soft PowerPlay Table Injector</string>
+	<string>RadeonPowerPlayInjector 1.0.2 - NaviTune Soft PowerPlay Table Injector</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.xppt.driver.RadeonPowerPlayInjector</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -120,11 +120,11 @@ pub(crate) fn export_macos_injector_kext(ppt_bytes: &[u8], kext_dir: &std::path:
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.2</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.0.2</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>AMDRadeonRDNA2PowerPlay</key>
