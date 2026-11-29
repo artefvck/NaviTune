@@ -315,13 +315,13 @@ pub(crate) fn install_linux_ppt(app: &crate::PowerPlayApp, selected_label: &str)
     let unit = concat!(
         "[Unit]\n",
         "Description=Patch NaviTune .cfg Tuning onto Live AMD PPTable after Desktop Session Init\n",
-        "After=graphical.target\n\n",
+        "After=systemd-user-sessions.service\n\n",
         "[Service]\n",
         "Type=oneshot\n",
         "ExecStart=/usr/local/sbin/navitune-apply-ppt.sh\n",
         "RemainAfterExit=yes\n\n",
         "[Install]\n",
-        "WantedBy=graphical.target\n"
+        "WantedBy=multi-user.target graphical.target\n"
     );
     let tmp_unit = "/tmp/xppt-pptable.service";
     std::fs::write(tmp_unit, unit).map_err(|e| format!("Failed writing temp unit: {}", e))?;
