@@ -126,7 +126,8 @@ impl PowerPlayApp {
         let (oa, ob, oc) = (self.static_off_a[0], self.static_off_b[0], self.static_off_c[0]);
         let v_curve_mv = (a * f_ghz * f_ghz + b * f_ghz + c) * 1000.0;
         let v_off_quad_mv = (oa * f_ghz * f_ghz + ob * f_ghz + oc) * 1000.0;
-        let base_c_mv = (self.static_off_c[0] * 1000.0).round() as i32;
+        let is_pure_flat_c = self.static_off_a[0].abs() <= 1e-7 && self.static_off_b[0].abs() <= 1e-7;
+        let base_c_mv = if is_pure_flat_c { 0 } else { (self.static_off_c[0] * 1000.0).round() as i32 };
         let v_off_mv = if arch.has_static_vid_coeffs() { (st.sim_offset_c_mv - base_c_mv) as f64 } else { 0.0 };
         let v_eff_mv = (st.sim_gfx_vmax_mv as f64 + v_off_mv).max(0.0);
         let ref_v = (st.base_gfx_vmax_mv as f64).max(850.0);
