@@ -336,7 +336,7 @@ pub fn poll_gpu_telemetry() -> GpuTelemetry {
         let mut max_v = 0i64;
         for i in 0..(count as usize) {
             let item_ptr = buf.as_ptr().add(i * stride + std::mem::size_of::<*const u16>()) as *const PdhFmtCounterValue;
-            let cv = &*item_ptr;
+            let cv = std::ptr::read_unaligned(item_ptr);
             if cv.c_status == 0 {
                 if fmt == PDH_FMT_DOUBLE {
                     acc += cv.val.double_val;
