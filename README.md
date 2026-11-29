@@ -43,7 +43,7 @@ Platform packaging scripts are included in the repository root (`build_macos.sh`
 
 ## Documentation
 - [User Guide](doc/USER_GUIDE.md)
-- [Universal SMU Calculator (`Calc`) & Classic WattMan (`Classic`) Guide](doc/CALC_AND_CLASSIC_GUIDE.md) — Loading ROMs/profiles, factory baseline tracking, Safe Tune, and Pre-Save Diff
+- [Universal SMU Calculator (`Calc`) & Classic WattMan (`Classic`) Guide](doc/CALC_AND_CLASSIC_GUIDE.md` & `doc/IGORS_LAB_VF_AND_LINUX_WORKFLOW.md) — Loading ROMs/profiles, factory baseline tracking, Safe Tune, and Pre-Save Diff
 - [Architecture Overview](doc/ARCHITECTURE.md) — Single-source-of-truth offset maps and module boundaries
 - [Cross-OS Installation & Deployment Guide](doc/CROSS_OS_INSTALL.md) — Step-by-step setup for Linux (`.deb`/`systemd`), Windows (UAC/Registry), and macOS (OpenCore/`.kext`/`.aml`)
 - [Linux & Ubuntu Integration Guide](doc/LINUX_GUIDE.md) — `amdgpu.ppfeaturemask`, `systemd` service, `hwmon` telemetry & `.deb` packaging
