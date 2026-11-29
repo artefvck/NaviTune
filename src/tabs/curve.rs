@@ -57,9 +57,9 @@ impl PowerPlayApp {
                     let w2 = dynamic_box_w(ui, 76.0, 2);
                     kv_header_2(ui, "GFX", "Soc", 76.0);
                     for (lbl, tag, pair) in [
-                        ("Coeff a", "off_a (0x766)", &mut self.static_off_a),
-                        ("Coeff b", "off_b (0x76A)", &mut self.static_off_b),
-                        ("Coeff c", "off_c (0x76E)", &mut self.static_off_c),
+                        ("Coeff a", "off_a (0x7AA)", &mut self.static_off_a),
+                        ("Coeff b", "off_b (0x7AE)", &mut self.static_off_b),
+                        ("Coeff c", "off_c (0x7B2)", &mut self.static_off_c),
                     ] {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;

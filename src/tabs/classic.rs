@@ -25,6 +25,39 @@ impl Default for ClassicWattmanState {
     }
 }
 
+fn navitune_config_dir() -> Option<std::path::PathBuf> {
+    if let Some(d) = std::env::var_os("APPDATA").or_else(|| std::env::var_os("LOCALAPPDATA")) {
+        return Some(std::path::PathBuf::from(d).join("navitune"));
+    }
+    std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config").join("navitune"))
+}
+
+fn load_saved_classic_mid(tag: &str) -> Option<i32> {
+    let txt = std::fs::read_to_string(navitune_config_dir()?.join("classic_mid.cfg")).ok()?;
+    for line in txt.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            if k.trim() == tag { return v.trim().parse::<i32>().ok(); }
+        } else if let Ok(mhz) = line.trim().parse::<i32>() {
+            return Some(mhz);
+        }
+    }
+    None
+}
+
+fn save_classic_mid(tag: &str, mid_mhz: i32) {
+    let Some(dir) = navitune_config_dir() else { return; };
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("classic_mid.cfg");
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap_or_default().lines()
+        .filter(|l| l.contains('=') && !l.starts_with(&format!("{}=", tag)))
+        .map(String::from).collect();
+    lines.push(format!("{}={}", tag, mid_mhz));
+    let _ = std::fs::write(path, lines.join("
+") + "
+");
+}
+
 fn solve_quadratic_3pts(f_mhz: [i32; 3], v_mv: [f64; 3]) -> (f64, f64, f64) {
     let x0 = (f_mhz[0] as f64) / 1000.0;
     let x1 = (f_mhz[1] as f64) / 1000.0;
@@ -62,24 +95,26 @@ impl PowerPlayApp {
         let last_gen = ui.ctx().data(|d| d.get_temp::<u64>(gen_id).unwrap_or(u64::MAX));
         let mut st = ui.ctx().data(|d| d.get_temp::<ClassicWattmanState>(state_id).unwrap_or_default());
 
+        let table_sig = format!("{}_{}_{}", arch.label(), self.raw_buffer.len(), self.power_limit_w);
         if !st.initialized || last_gen != self.baseline_gen {
+            let mut base_app = PowerPlayApp::default();
+            if !self.baseline_buffer.is_empty() {
+                base_app.apply_ppt_bytes(self.baseline_buffer.clone(), "baseline");
+            }
             let f0 = self.freq_gfx[0].max(300);
             let f2 = self.freq_gfx[1].max(f0 + 200);
             let f1 = (f0 + f2) / 2;
-            let v0 = if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { 750 };
-            let v2 = if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else { safe_v_cap };
-            let saved_mid = std::env::var_os("HOME").and_then(|h| std::fs::read_to_string(std::path::PathBuf::from(h).join(".config/navitune/classic_mid.cfg")).ok()).and_then(|t| t.trim().parse::<i32>().ok()).unwrap_or(f1);
-            let f_mid = saved_mid.clamp(f0 + 50, (f2 - 50).max(f0 + 50));
-            let fg0 = (f0 as f64) / 1000.0;
-            let fg1 = (f_mid as f64) / 1000.0;
-            let fg2 = (f2 as f64) / 1000.0;
-            let base0 = v0 as f64;
-            let base2 = v2 as f64;
+            let bv0 = if base_app.volt_gfx[0] > 0 { base_app.volt_gfx[0] } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { 750 };
+            let bv2 = if base_app.volt_gfx[1] > 0 { base_app.volt_gfx[1] } else if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else { safe_v_cap };
+            let f_mid = load_saved_classic_mid(&table_sig).unwrap_or(f1).clamp(f0 + 50, (f2 - 50).max(f0 + 50));
+            let (fg0, fg1, fg2) = (f0 as f64 / 1000.0, f_mid as f64 / 1000.0, f2 as f64 / 1000.0);
+            let (base0, base2) = (bv0 as f64, bv2 as f64);
             let base1 = base0 + (base2 - base0) * 0.48;
-            let eval_off = |fg: f64| -> f64 { (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0 };
-            let v0_eff = (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32;
-            let v1_eff = (base1 + eval_off(fg1)).round().clamp(650.0, 1350.0) as i32;
-            let v2_eff = (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32;
+            let eval_off = |fg: f64| (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0;
+            let has_off = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
+            let v0_eff = if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
+            let v2_eff = if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
+            let v1_eff = if has_off { (base1 + eval_off(fg1)).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * 0.48).round() as i32).clamp(v0_eff, v2_eff) };
             st.f_pts = [f0, f_mid, f2];
             st.v_pts = [v0_eff, v1_eff, v2_eff];
             st.base_v_pts = [base0, base1, base2];
@@ -111,12 +146,7 @@ impl PowerPlayApp {
                         self.volt_gfx = [st.v_pts[0], st.v_pts[2]];
                     }
                 }
-                if let Some(h) = std::env::var_os("HOME") {
-                    let dir = std::path::PathBuf::from(h).join(".config/navitune");
-                    let _ = std::fs::create_dir_all(&dir);
-                    let _ = std::fs::write(dir.join("classic_mid.cfg"), format!("{}
-", st.f_pts[1]));
-                }
+                save_classic_mid(&table_sig, st.f_pts[1]);
                 self.gpu_clock_curve = true;
                 if arch.has_static_vid_coeffs() {
                     if st.write_to_offset_table {
@@ -133,7 +163,10 @@ impl PowerPlayApp {
                     self.fan_target_gfx_clock = st.f_pts[2];
                 }
                 self.sync_fields_to_buffer();
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ppt_dirty"), true));
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::new("ppt_dirty"), true);
+                    d.insert_temp(egui::Id::new("smu_calc_force_sync"), true);
+                });
                 self.status_msg = format!(
                     "Applied Classic 3-Point V/F ({}..{}..{} MHz @ {}..{}..{} mV) | a={:.4}, b={:.4}, c={:.5}",
                     st.f_pts[0], st.f_pts[1], st.f_pts[2],
