@@ -122,7 +122,18 @@ impl PowerPlayApp {
                             label_with_var(ui, lbl, tag);
                         });
                     }
-                    kv_row_2(ui, "DcTol", "dctol (0x7C2)", &mut self.dctol, 76.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.ctx().data_mut(|d| {
+                            d.insert_temp(egui::Id::new("cur_field_info"), ("DcTol".to_string(), "dctol (0x7C2)".to_string()));
+                            d.insert_temp(egui::Id::new("cur_box_idx"), 0usize);
+                        });
+                        dec_box(ui, &mut self.dctol[0], w2);
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cur_box_idx"), 1usize));
+                        dec_box(ui, &mut self.dctol[1], w2);
+                        ui.add_space(2.0);
+                        label_with_var(ui, "DcTol", "dctol (0x7C2)");
+                    });
                 });
             }
         });

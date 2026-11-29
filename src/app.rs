@@ -58,7 +58,7 @@ pub struct PowerPlayApp {
     pub static_volt_a: [f64; 2], pub static_volt_b: [f64; 2], pub static_volt_c: [f64; 2],
     pub static_off_a: [f64; 2], pub static_off_b: [f64; 2], pub static_off_c: [f64; 2],
     pub dcbtc_gfx_en: bool, pub dcbtc_soc_en: bool,
-    pub dcbtc_min: [f64; 2], pub dcbtc_max: [f64; 2], pub dcbtc_gb: [f64; 2], pub dctol: [i32; 2],
+    pub dcbtc_min: [f64; 2], pub dcbtc_max: [f64; 2], pub dcbtc_gb: [f64; 2], pub dctol: [f64; 2],
 
     pub fan_pwm_min: i32, pub fan_acoustic_limit: i32, pub fan_throttling_rpm: i32, pub fan_max_rpm: i32,
     pub fan_mode: i32, pub fan_hyst_ctrl: i32,
@@ -115,7 +115,7 @@ impl Default for PowerPlayApp {
             static_volt_a: [0.0, 0.0], static_volt_b: [0.0, 0.0], static_volt_c: [0.0, 0.0],
             static_off_a: [0.0, 0.0], static_off_b: [0.0, 0.0], static_off_c: [0.0, 0.0],
             dcbtc_gfx_en: false, dcbtc_soc_en: false,
-            dcbtc_min: [0.0, 0.0], dcbtc_max: [0.0, 0.0], dcbtc_gb: [0.0, 0.0], dctol: [0, 0],
+            dcbtc_min: [0.0, 0.0], dcbtc_max: [0.0, 0.0], dcbtc_gb: [0.0, 0.0], dctol: [0.0, 0.0],
             fan_pwm_min: 0, fan_acoustic_limit: 0, fan_throttling_rpm: 0, fan_max_rpm: 0,
             fan_mode: 0, fan_hyst_ctrl: 0,
             fan_target_temp: 0, fan_target_gfx_clock: 0, fan_zero_rpm_enable: false,
