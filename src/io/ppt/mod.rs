@@ -728,11 +728,19 @@ pub fn format_diff_tuning_cfg(app: &crate::PowerPlayApp) -> Result<String, Strin
     if app.raw_buffer.is_empty() {
         return Err("No active PowerPlayTable loaded.".into());
     }
-    if app.baseline_buffer.is_empty() {
+    #[cfg(target_os = "linux")]
+    let true_baseline = std::fs::read("/etc/navitune/stock_pp_table.bin")
+        .ok()
+        .filter(|b| b.len() == app.raw_buffer.len())
+        .unwrap_or_else(|| app.baseline_buffer.clone());
+    #[cfg(not(target_os = "linux"))]
+    let true_baseline = app.baseline_buffer.clone();
+
+    if true_baseline.is_empty() {
         return Ok(format_tuning_cfg(app));
     }
     let mut base = crate::PowerPlayApp::default();
-    base.apply_ppt_bytes(app.baseline_buffer.clone(), "baseline");
+    base.apply_ppt_bytes(true_baseline, "baseline");
     if base.raw_buffer.is_empty() {
         return Ok(format_tuning_cfg(app));
     }

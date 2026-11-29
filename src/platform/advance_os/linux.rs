@@ -250,7 +250,12 @@ pub(crate) fn write_linux_sysfs_ppt(app: &crate::PowerPlayApp, selected_label: &
     } else {
         String::new()
     };
-    let cmd = format!("cp {tmp} {dst}{od_sync}; RC=$?; rm -f {tmp}; exit $RC", tmp = tmp_bin, dst = sysfs_path, od_sync = od_sync);
+    let backup_stock = if !std::path::Path::new("/etc/navitune/stock_pp_table.bin").exists() {
+        format!("mkdir -p /etc/navitune && [ -f /etc/navitune/stock_pp_table.bin ] || cp {dst} /etc/navitune/stock_pp_table.bin && ", dst = sysfs_path)
+    } else {
+        String::new()
+    };
+    let cmd = format!("{backup}cp {tmp} {dst}{od_sync}; RC=$?; rm -f {tmp}; exit $RC", backup = backup_stock, tmp = tmp_bin, dst = sysfs_path, od_sync = od_sync);
     std::thread::spawn(move || {
         let _ = run_privileged_in_terminal_or_pkexec(&title, &cmd);
     });
