@@ -1,4 +1,4 @@
-#[cfg(target_os = "macos")]
+#[cfg(not(any(target_os = "linux")))]
 use std::process::Command;
 
 #[derive(Clone, Debug)]
