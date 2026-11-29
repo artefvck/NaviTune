@@ -95,7 +95,7 @@ impl PowerPlayApp {
         let last_gen = ui.ctx().data(|d| d.get_temp::<u64>(gen_id).unwrap_or(u64::MAX));
         let mut st = ui.ctx().data(|d| d.get_temp::<ClassicWattmanState>(state_id).unwrap_or_default());
 
-        let table_sig = format!("{}_{}_{}", arch.label(), self.raw_buffer.len(), self.power_limit_w);
+        let table_sig = format!("{}_{}", arch.label(), self.raw_buffer.len());
         if !st.initialized || last_gen != self.baseline_gen {
             let mut base_app = PowerPlayApp::default();
             if !self.baseline_buffer.is_empty() {
@@ -108,13 +108,14 @@ impl PowerPlayApp {
             let bv2 = if base_app.volt_gfx[1] > 0 { base_app.volt_gfx[1] } else if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else { safe_v_cap };
             let f_mid = load_saved_classic_mid(&table_sig).unwrap_or(f1).clamp(f0 + 50, (f2 - 50).max(f0 + 50));
             let (fg0, fg1, fg2) = (f0 as f64 / 1000.0, f_mid as f64 / 1000.0, f2 as f64 / 1000.0);
+            let t_mid = if f2 > f0 { ((f_mid - f0) as f64 / (f2 - f0) as f64).clamp(0.05, 0.95) } else { 0.5 };
             let (base0, base2) = (bv0 as f64, bv2 as f64);
-            let base1 = base0 + (base2 - base0) * 0.48;
+            let base1 = base0 + (base2 - base0) * t_mid;
             let eval_off = |fg: f64| (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0;
             let has_off = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
             let v0_eff = if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
             let v2_eff = if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
-            let v1_eff = if has_off { (base1 + eval_off(fg1)).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * 0.48).round() as i32).clamp(v0_eff, v2_eff) };
+            let v1_eff = if has_off { (base1 + eval_off(fg1)).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid).round() as i32).clamp(v0_eff, v2_eff) };
             st.f_pts = [f0, f_mid, f2];
             st.v_pts = [v0_eff, v1_eff, v2_eff];
             st.base_v_pts = [base0, base1, base2];
