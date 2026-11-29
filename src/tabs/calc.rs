@@ -53,10 +53,8 @@ impl PowerPlayApp {
             let bp = if base_app.power_limit_w > 0 { base_app.power_limit_w } else if self.power_limit_w > 0 { self.power_limit_w } else { 150 };
             st.base_gfx_max_mhz = bg; st.base_gfx_vmax_mv = bv; st.base_uclk_mhz = bu; st.base_ppt_w = bp;
             st.sim_gfx_max_mhz = if self.freq_gfx[1] > 0 { self.freq_gfx[1] } else { bg };
-            st.sim_gfx_vmax_mv = if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else { bv };
-            let fg_i = (st.sim_gfx_max_mhz as f64) / 1000.0;
-            let off_i = (self.static_off_a[0] * fg_i * fg_i + self.static_off_b[0] * fg_i + self.static_off_c[0]) * 1000.0;
-            st.sim_offset_c_mv = off_i.round() as i32;
+            st.sim_gfx_vmax_mv = if self.volt_gfx[1] > 0 { self.volt_gfx[1] } else if self.volt_gfx[0] > 0 && arch.is_rdna3() { self.volt_gfx[0] } else { bv };
+            st.sim_offset_c_mv = (self.static_off_c[0] * 1000.0).round() as i32;
             let cur_uclk = self.mem_dpm_freq.iter().map(|d| d[0]).max().unwrap_or(0);
             st.sim_uclk_mhz = if cur_uclk > 0 { cur_uclk } else { bu };
             st.sim_fclk_mhz = self.freq_fclk[1];
@@ -70,11 +68,13 @@ impl PowerPlayApp {
             if ui.button("Sync From Active Table").clicked() { st.initialized = false; }
             if ui.button("Apply Values to Table").clicked() {
                 self.freq_gfx[1] = st.sim_gfx_max_mhz;
-                if self.volt_gfx[1] > 0 { self.volt_gfx[1] = st.sim_gfx_vmax_mv; }
+                if self.volt_gfx[1] > 0 {
+                    self.volt_gfx[1] = st.sim_gfx_vmax_mv;
+                } else if arch.is_rdna3() && self.volt_gfx[0] > 0 {
+                    self.volt_gfx[0] = st.sim_gfx_vmax_mv.min(1150);
+                }
                 if arch.has_static_vid_coeffs() {
-                    let fg_a = (st.sim_gfx_max_mhz as f64) / 1000.0;
-                    let cur_mv = (self.static_off_a[0] * fg_a * fg_a + self.static_off_b[0] * fg_a + self.static_off_c[0]) * 1000.0;
-                    self.static_off_c[0] += ((st.sim_offset_c_mv as f64) - cur_mv) / 1000.0;
+                    self.static_off_c[0] = (st.sim_offset_c_mv as f64) / 1000.0;
                 }
                 if self.freq_fclk[1] > 0 { self.freq_fclk[1] = st.sim_fclk_mhz; self.fclk_boost_freq = st.sim_fclk_mhz; }
                 if self.power_limit_w > 0 { self.power_limit_w = st.sim_ppt_w; }
@@ -106,7 +106,8 @@ impl PowerPlayApp {
                 ui.end_row();
                 ui.label("Socket PPT0 Limit:");
                 ui.add(egui::DragValue::new(&mut st.sim_ppt_w).range(25..=600).speed(1).suffix(" W"));
-                let rec_v = (st.base_gfx_vmax_mv - 75).clamp(975, safe_v_cap);
+                let uv_floor = if arch.is_gcn_subtable() || arch.is_rdna1() { 900 } else { 960 };
+                let rec_v = ((st.base_gfx_vmax_mv as f64 * 0.93).round() as i32).clamp(uv_floor, safe_v_cap);
                 if ui.button(format!("Auto Undervolt Sweet-Spot ({} mV)", rec_v)).clicked() {
                     st.sim_gfx_vmax_mv = rec_v;
                     if arch.has_static_vid_coeffs() && st.sim_offset_c_mv == 0 { st.sim_offset_c_mv = -35; }
@@ -123,7 +124,7 @@ impl PowerPlayApp {
         let v_curve_mv = (a * f_ghz * f_ghz + b * f_ghz + c) * 1000.0;
         let v_off_quad_mv = (oa * f_ghz * f_ghz + ob * f_ghz + oc) * 1000.0;
         let v_off_mv = if arch.has_static_vid_coeffs() { st.sim_offset_c_mv as f64 } else { 0.0 };
-        let v_eff_mv = if has_off_quad { (st.base_gfx_vmax_mv as f64 + v_off_mv).max(0.0) } else { (st.sim_gfx_vmax_mv as f64 + v_off_mv).max(0.0) };
+        let v_eff_mv = (st.sim_gfx_vmax_mv as f64 + v_off_mv).max(0.0);
         let ref_v = (st.base_gfx_vmax_mv as f64).max(850.0);
         let ref_f = (st.base_gfx_max_mhz as f64).max(500.0);
         let ref_u = (st.base_uclk_mhz as f64).max(300.0);
