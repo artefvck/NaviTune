@@ -370,7 +370,7 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
         self.dcbtc_min = [t.dcbtc_min_gfx as f64 / 4.0, t.dcbtc_min_soc as f64 / 4.0];
         self.dcbtc_max = [t.dcbtc_max_gfx as f64 / 4.0, t.dcbtc_max_soc as f64 / 4.0];
         self.dcbtc_gb = [t.dcbtc_gb_gfx as f64 / 4.0, t.dcbtc_gb_soc as f64 / 4.0];
-        self.dctol = [t.dctol_gfx as i32, t.dctol_soc as i32];
+        self.dctol = [t.dctol_gfx as f64 / 4.0, t.dctol_soc as f64 / 4.0];
 
         self.fan_pwm_min = t.fan_pwm_min as i32;
         self.fan_acoustic_limit = t.fan_acoustic_limit as i32;
@@ -503,7 +503,7 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
         t.dcbtc_min_gfx = (self.dcbtc_min[0] * 4.0).round() as i16; t.dcbtc_min_soc = (self.dcbtc_min[1] * 4.0).round() as i16;
         t.dcbtc_max_gfx = (self.dcbtc_max[0] * 4.0).round() as i16; t.dcbtc_max_soc = (self.dcbtc_max[1] * 4.0).round() as i16;
         t.dcbtc_gb_gfx = (self.dcbtc_gb[0] * 4.0).round() as i16; t.dcbtc_gb_soc = (self.dcbtc_gb[1] * 4.0).round() as i16;
-        t.dctol_gfx = self.dctol[0] as i16; t.dctol_soc = self.dctol[1] as i16;
+        t.dctol_gfx = (self.dctol[0] * 4.0).round() as i16; t.dctol_soc = (self.dctol[1] * 4.0).round() as i16;
 
         t.fan_pwm_min = self.fan_pwm_min as u16; t.fan_acoustic_limit = self.fan_acoustic_limit as u16;
         t.fan_throttling_rpm = self.fan_throttling_rpm as u16; t.fan_max_rpm = self.fan_max_rpm as u16;
@@ -704,7 +704,7 @@ pub fn format_tuning_cfg(app: &crate::PowerPlayApp) -> String {
         format!("dcbtc_min={:.4},{:.4}", app.dcbtc_min[0], app.dcbtc_min[1]),
         format!("dcbtc_max={:.4},{:.4}", app.dcbtc_max[0], app.dcbtc_max[1]),
         format!("dcbtc_gb={:.4},{:.4}", app.dcbtc_gb[0], app.dcbtc_gb[1]),
-        format!("dctol={},{}", app.dctol[0], app.dctol[1]),
+        format!("dctol={:.4},{:.4}", app.dctol[0], app.dctol[1]),
         format!("fan_pwm_min={}", app.fan_pwm_min),
         format!("fan_acoustic_limit={}", app.fan_acoustic_limit),
         format!("fan_throttling_rpm={}", app.fan_throttling_rpm),
@@ -867,7 +867,7 @@ pub fn apply_tuning_cfg_to_app(app: &mut crate::PowerPlayApp, cfg_text: &str) ->
             "dcbtc_min" => if let Some(x) = p_f64(val) { app.dcbtc_min = x; applied += 1; },
             "dcbtc_max" => if let Some(x) = p_f64(val) { app.dcbtc_max = x; applied += 1; },
             "dcbtc_gb" => if let Some(x) = p_f64(val) { app.dcbtc_gb = x; applied += 1; },
-            "dctol" => if let Some(x) = p_i32(val) { app.dctol = x; applied += 1; },
+            "dctol" => if let Some(x) = p_f64(val) { app.dctol = x; applied += 1; },
             "fan_pwm_min" => if let Ok(n) = val.parse() { app.fan_pwm_min = n; applied += 1; },
             "fan_acoustic_limit" => if let Ok(n) = val.parse() { app.fan_acoustic_limit = n; applied += 1; },
             "fan_throttling_rpm" => if let Ok(n) = val.parse() { app.fan_throttling_rpm = n; applied += 1; },

@@ -168,7 +168,7 @@ impl PowerPlayApp {
                     let droop_mv = (v_eff_mv - rail_floor).max(0.0) * 0.165;
                     let droop_margin = dcbtc_max - droop_mv;
                     ui.label("DCBTC Droop vs GuardBand");
-                    ui.monospace(format!("{:.2} / {:.2} mV max (GB {:.2} mV, DcTol {})", droop_mv, dcbtc_max, dcbtc_gb, dctol_val));
+                    ui.monospace(format!("{:.2} / {:.2} mV max (GB {:.2} mV, DcTol {:.2} mV)", droop_mv, dcbtc_max, dcbtc_gb, dctol_val));
                     let (lbl, col) = if droop_margin < dcbtc_gb || head_w < -2.0 { ("DPM LOCK RISK", egui::Color32::from_rgb(245, 75, 95)) } else if droop_margin < dcbtc_gb * 2.2 || head_w < 5.0 { ("MARGINAL", egui::Color32::from_rgb(245, 185, 65)) } else { ("BOOST SAFE", egui::Color32::from_rgb(80, 210, 120)) };
                     ui.colored_label(col, lbl); ui.end_row();
                 }
