@@ -79,7 +79,10 @@ impl PowerPlayApp {
                 if self.freq_fclk[1] > 0 { self.freq_fclk[1] = st.sim_fclk_mhz; self.fclk_boost_freq = st.sim_fclk_mhz; }
                 if self.power_limit_w > 0 { self.power_limit_w = st.sim_ppt_w; }
                 self.sync_fields_to_buffer();
-                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ppt_dirty"), true));
+                ui.ctx().data_mut(|d| {
+                    d.insert_temp(egui::Id::new("ppt_dirty"), true);
+                    d.insert_temp(egui::Id::new("classic_force_sync"), true);
+                });
                 self.status_msg = format!("Applied Calc ({}): GFX {} MHz, Vmax {} mV, Offset {} mV, PPT {} W", arch.label(), st.sim_gfx_max_mhz, st.sim_gfx_vmax_mv, st.sim_offset_c_mv, st.sim_ppt_w);
             }
         });

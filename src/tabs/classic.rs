@@ -92,11 +92,17 @@ impl PowerPlayApp {
         let (_, _, safe_v_cap, _, _) = arch.safe_tune_bounds();
         let state_id = egui::Id::new("classic_wattman_state");
         let gen_id = egui::Id::new("classic_wattman_gen");
+        let force_id = egui::Id::new("classic_force_sync");
         let last_gen = ui.ctx().data(|d| d.get_temp::<u64>(gen_id).unwrap_or(u64::MAX));
+        let force_sync = ui.ctx().data_mut(|d| {
+            let f = d.get_temp::<bool>(force_id).unwrap_or(false);
+            if f { d.insert_temp(force_id, false); }
+            f
+        });
         let mut st = ui.ctx().data(|d| d.get_temp::<ClassicWattmanState>(state_id).unwrap_or_default());
 
         let table_sig = format!("{}_{}_{}_{}", arch.label(), self.raw_buffer.len(), self.freq_gfx[0], self.freq_gfx[1]);
-        if !st.initialized || last_gen != self.baseline_gen {
+        if !st.initialized || last_gen != self.baseline_gen || force_sync {
             let mut base_app = PowerPlayApp::default();
             if !self.baseline_buffer.is_empty() {
                 base_app.apply_ppt_bytes(self.baseline_buffer.clone(), "baseline");
@@ -117,9 +123,9 @@ impl PowerPlayApp {
             let (base0, base2) = (bv0 as f64, bv2 as f64);
             let base1 = base0 + (base2 - base0) * 0.48;
             let eval_off = |fg: f64| (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0;
-            let v0_eff = if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
-            let v2_eff = if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
-            let v1_eff = if has_off { (base1 + eval_off(fg1)).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid).round() as i32).clamp(v0_eff, v2_eff) };
+            let v0_eff = if self.volt_gfx[0] > 0 && self.volt_gfx[0] != bv0 { self.volt_gfx[0] } else if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
+            let v2_eff = if self.volt_gfx[1] > 0 && self.volt_gfx[1] != bv2 { self.volt_gfx[1].max(v0_eff) } else if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
+            let v1_eff = if has_off { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid) + (eval_off(fg1) - (eval_off(fg0) + (eval_off(fg2) - eval_off(fg0)) * t_mid))).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid).round() as i32).clamp(v0_eff, v2_eff) };
             st.f_pts = [f0, f_mid, f2];
             st.v_pts = [v0_eff, v1_eff, v2_eff];
             st.base_v_pts = [base0, base1, base2];
