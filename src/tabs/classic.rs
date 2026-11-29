@@ -125,7 +125,16 @@ impl PowerPlayApp {
             let eval_off = |fg: f64| (self.static_off_a[0] * fg * fg + self.static_off_b[0] * fg + self.static_off_c[0]) * 1000.0;
             let v0_eff = if self.volt_gfx[0] > 0 && self.volt_gfx[0] != bv0 { self.volt_gfx[0] } else if has_off { (base0 + eval_off(fg0)).round().clamp(650.0, 1350.0) as i32 } else if self.volt_gfx[0] > 0 { self.volt_gfx[0] } else { bv0 };
             let v2_eff = if self.volt_gfx[1] > 0 && self.volt_gfx[1] != bv2 { self.volt_gfx[1].max(v0_eff) } else if has_off { (base2 + eval_off(fg2)).round().clamp(v0_eff as f64, 1350.0) as i32 } else if self.volt_gfx[1] > 0 { self.volt_gfx[1].max(v0_eff) } else { bv2 };
-            let v1_eff = if has_off { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid) + (eval_off(fg1) - (eval_off(fg0) + (eval_off(fg2) - eval_off(fg0)) * t_mid))).round().clamp(v0_eff as f64, v2_eff as f64) as i32 } else { ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid).round() as i32).clamp(v0_eff, v2_eff) };
+            let v1_eff = if has_off {
+                let off0_v = base0 + eval_off(fg0);
+                let off1_v = base1 + eval_off(fg1);
+                let off2_v = base2 + eval_off(fg2);
+                let shift0 = (v0_eff as f64) - off0_v;
+                let shift2 = (v2_eff as f64) - off2_v;
+                (off1_v + shift0 + (shift2 - shift0) * t_mid).round().clamp(v0_eff as f64, v2_eff as f64) as i32
+            } else {
+                ((v0_eff as f64 + (v2_eff - v0_eff) as f64 * t_mid).round() as i32).clamp(v0_eff, v2_eff)
+            };
             st.f_pts = [f0, f_mid, f2];
             st.v_pts = [v0_eff, v1_eff, v2_eff];
             st.base_v_pts = [base0, base1, base2];
