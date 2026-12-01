@@ -433,8 +433,11 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
 
         t.od_gfx_min[0] = self.oc_gfx_clock[0] as u32;
         if t.od_gfx_min[1] > 0 { t.od_gfx_min[1] = self.oc_gfx_clock[0] as u32; }
+        let orig_od_gfx_max0 = t.od_gfx_max[0];
         t.od_gfx_max[0] = self.oc_gfx_clock[1] as u32;
-        if t.od_gfx_max[1] > 0 { t.od_gfx_max[1] = self.oc_gfx_clock[1] as u32; }
+        if t.od_gfx_max[1] > 0 && t.od_gfx_max[1] == orig_od_gfx_max0 {
+            t.od_gfx_max[1] = self.oc_gfx_clock[1] as u32;
+        }
         t.od_mem_min[0] = self.oc_mem_clock[0] as u32;
         if t.od_mem_min[1] > 0 { t.od_mem_min[1] = self.oc_mem_clock[0] as u32; }
         t.od_mem_max[0] = self.oc_mem_clock[1] as u32;
@@ -479,7 +482,16 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
             t.mem_clk_div[i] = self.mem_dpm_freq[i][1] as u8;
         }
 
-        t.freq_gfx_min = self.freq_gfx[0] as u16; t.freq_gfx_max = self.freq_gfx[1] as u16; t.freq_gfx_min_mirror = self.freq_gfx[0] as u16; t.freq_gfx_max_mirror = self.freq_gfx[1] as u16;
+        let orig_gfx_min = t.freq_gfx_min;
+        let orig_gfx_max = t.freq_gfx_max;
+        t.freq_gfx_min = self.freq_gfx[0] as u16;
+        t.freq_gfx_max = self.freq_gfx[1] as u16;
+        if t.freq_gfx_min_mirror > 0 && t.freq_gfx_min_mirror == orig_gfx_min {
+            t.freq_gfx_min_mirror = self.freq_gfx[0] as u16;
+        }
+        if t.freq_gfx_max_mirror > 0 && t.freq_gfx_max_mirror == orig_gfx_max {
+            t.freq_gfx_max_mirror = self.freq_gfx[1] as u16;
+        }
         t.freq_soc = [self.freq_soc[0] as u16, self.freq_soc[1] as u16];
         t.freq_vclk = [self.freq_vclk[0] as u16, self.freq_vclk[1] as u16];
         t.freq_dclk = [self.freq_dclk[0] as u16, self.freq_dclk[1] as u16];
