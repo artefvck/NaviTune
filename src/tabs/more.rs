@@ -1,4 +1,6 @@
 pub use crate::tabs::log::DebugSubTab;
+use crate::card_layout::draw_card;
+use crate::ppt_arch::PptArch;
 use crate::PowerPlayApp;
 use eframe::egui;
 
@@ -16,7 +18,7 @@ impl PowerPlayApp {
         let mut sub = ui.ctx().data(|d| d.get_temp::<MoreSubTab>(sub_id).unwrap_or_default());
 
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut sub, MoreSubTab::PowerThrottler, "1. Power & Throttler");
+            ui.selectable_value(&mut sub, MoreSubTab::PowerThrottler, "1. More (MPT)");
             ui.selectable_value(&mut sub, MoreSubTab::SafeTune, "2. Safe Tune");
             ui.selectable_value(&mut sub, MoreSubTab::Advance, "3. Advance");
         });
@@ -25,13 +27,283 @@ impl PowerPlayApp {
 
         match sub {
             MoreSubTab::PowerThrottler => {
-                ui.columns(2, |cols| {
-                    self.render_more_power_settings_card(&mut cols[0]);
-                    self.render_more_throttler_card(&mut cols[1]);
+                self.render_more_power_settings_card(ui);
+                draw_card(ui, "More Curve", |ui| {
+                    ui.vertical_centered(|ui| {
+                        let id = egui::Id::new("mpt_modal_curve_open");
+                        let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                        if ui.add_sized([180.0, 28.0], egui::Button::new("Curve Settings")).clicked() {
+                            open = !open;
+                            ui.ctx().data_mut(|d| d.insert_temp(id, open));
+                        }
+                    });
                 });
+                self.render_more_throttler_card(ui);
+                draw_card(ui, "Debug Overrides", |ui| {
+                    ui.vertical_centered(|ui| {
+                        let id = egui::Id::new("mpt_modal_dpm_open");
+                        let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                        if ui.add_sized([180.0, 28.0], egui::Button::new("DPM Overrides")).clicked() {
+                            open = !open;
+                            ui.ctx().data_mut(|d| d.insert_temp(id, open));
+                        }
+                    });
+                });
+                self.render_mpt_power_modal(ui.ctx());
+                self.render_mpt_curve_modal(ui.ctx());
+                self.render_mpt_throttler_modal(ui.ctx());
+                self.render_mpt_dpm_overrides_modal(ui.ctx());
             }
             MoreSubTab::SafeTune => self.draw_safe_tune_tab(ui),
             MoreSubTab::Advance => self.draw_advance(ui),
         }
+    }
+
+    pub(crate) fn render_mpt_curve_modal(&mut self, ctx: &egui::Context) {
+        let id = egui::Id::new("mpt_modal_curve_open");
+        let mut open = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+        if !open { return; }
+        let mut win_open = true;
+        let arch = PptArch::detect(&self.raw_buffer);
+        egui::Window::new("More Curve Settings")
+            .open(&mut win_open)
+            .collapsible(false)
+            .resizable(true)
+            .default_size([740.0, 560.0])
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
+                if arch != PptArch::Rdna2 || self.raw_buffer.len() < 0x826 {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(235, 190, 95),
+                        "Detailed DFLL PerPartDroop, BtcGb, AgingGb & VC BTC parameters are specific to RDNA 2 (V4_9, 2470 B).",
+                    );
+                    if ui.button("OK").clicked() { open = false; }
+                    return;
+                }
+
+                let read_f32 = |buf: &[u8], o: usize| -> f64 {
+                    f32::from_le_bytes([buf[o], buf[o + 1], buf[o + 2], buf[o + 3]]) as f64
+                };
+                let write_f32 = |buf: &mut Vec<u8>, o: usize, v: f64| {
+                    buf[o..o + 4].copy_from_slice(&(v as f32).to_le_bytes());
+                };
+                let read_u16 = |buf: &[u8], o: usize| -> i32 {
+                    u16::from_le_bytes([buf[o], buf[o + 1]]) as i32
+                };
+                let write_u16 = |buf: &mut Vec<u8>, o: usize, v: i32| {
+                    buf[o..o + 2].copy_from_slice(&(v.clamp(0, 65535) as u16).to_le_bytes());
+                };
+
+                egui::ScrollArea::vertical().max_height(490.0).show(ui, |ui| {
+                    ui.columns(2, |cols| {
+                        draw_card(&mut cols[0], "PerPartDroopModelGfxDfll (GHz->V)", |ui| {
+                            egui::Grid::new("mpt_perpart_grid").spacing([6.0, 4.0]).show(ui, |ui| {
+                                for row in 0..2 {
+                                    for c_idx in 0..3 {
+                                        let bin = row * 3 + c_idx;
+                                        if bin < 5 { ui.strong(format!("Bin {}", bin + 1)); } else { ui.label(""); }
+                                    }
+                                    ui.end_row();
+                                    for (coeff_i, suffix) in [(0usize, "a"), (1, "b"), (2, "c")] {
+                                        for c_idx in 0..3 {
+                                            let bin = row * 3 + c_idx;
+                                            if bin < 5 {
+                                                let off = 0x5EA + bin * 12 + coeff_i * 4;
+                                                let mut val = read_f32(&self.raw_buffer, off);
+                                                ui.horizontal(|ui| {
+                                                    if ui.add_sized([74.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
+                                                        write_f32(&mut self.raw_buffer, off, val);
+                                                    }
+                                                    ui.label(suffix).on_hover_text(format!("PerPartDroop[{}].{} @ 0x{:03X}", bin, suffix, off));
+                                                });
+                                            } else { ui.label(""); }
+                                        }
+                                        ui.end_row();
+                                    }
+                                }
+                            });
+                        });
+
+                        draw_card(&mut cols[0], "BtcGb Override (GHz->V)", |ui| {
+                            egui::Grid::new("mpt_btcgb_grid").spacing([6.0, 4.0]).show(ui, |ui| {
+                                ui.strong("dBtcGbGfxPll"); ui.strong("dBtcGbGfxDfll"); ui.strong("dBtcGbSoc"); ui.end_row();
+                                for (coeff_i, suffix) in [(0usize, "a"), (1, "b"), (2, "c")] {
+                                    for base in [0x772usize, 0x77E, 0x78A] {
+                                        let off = base + coeff_i * 4;
+                                        let mut val = read_f32(&self.raw_buffer, off);
+                                        ui.horizontal(|ui| {
+                                            if ui.add_sized([74.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
+                                                write_f32(&mut self.raw_buffer, off, val);
+                                            }
+                                            ui.label(suffix).on_hover_text(format!("0x{:03X}", off));
+                                        });
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        });
+                        draw_card(&mut cols[0], "VC BTC parameters (mV / GHz->V)", |ui| {
+                            egui::Grid::new("mpt_vcbtc_grid").spacing([8.0, 4.0]).show(ui, |ui| {
+                                let mut vc_en = self.raw_buffer[0x80E] != 0;
+                                if crate::ui_theme::green_checkbox(ui, &mut vc_en, "Enabled").changed() {
+                                    self.raw_buffer[0x80E] = u8::from(vc_en);
+                                }
+                                let mut psm_a = read_f32(&self.raw_buffer, 0x816);
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut psm_a).speed(0.01).fixed_decimals(6)).changed() {
+                                        write_f32(&mut self.raw_buffer, 0x816, psm_a);
+                                    }
+                                    ui.label("PsmA").on_hover_text("0x816");
+                                });
+                                ui.end_row();
+                                let mut vmin_t0 = read_u16(&self.raw_buffer, 0x810) / 4;
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut vmin_t0).range(0..=1500)).changed() {
+                                        write_u16(&mut self.raw_buffer, 0x810, vmin_t0 * 4);
+                                    }
+                                    ui.label("VminT0").on_hover_text("0x810 (mV * 4)");
+                                });
+                                let mut psm_b = read_f32(&self.raw_buffer, 0x81A);
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut psm_b).speed(0.001).fixed_decimals(6)).changed() {
+                                        write_f32(&mut self.raw_buffer, 0x81A, psm_b);
+                                    }
+                                    ui.label("PsmB").on_hover_text("0x81A");
+                                });
+                                ui.end_row();
+                                let mut fix_aging = read_u16(&self.raw_buffer, 0x812) / 4;
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut fix_aging).range(0..=500)).changed() {
+                                        write_u16(&mut self.raw_buffer, 0x812, fix_aging * 4);
+                                    }
+                                    ui.label("FixedVminAgingOffset").on_hover_text("0x812 (mV * 4)");
+                                });
+                                let mut vmin_a = read_f32(&self.raw_buffer, 0x81E);
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut vmin_a).speed(0.05).fixed_decimals(6)).changed() {
+                                        write_f32(&mut self.raw_buffer, 0x81E, vmin_a);
+                                    }
+                                    ui.label("VminA").on_hover_text("0x81E");
+                                });
+                                ui.end_row();
+                                let mut deg_gb = read_u16(&self.raw_buffer, 0x814) / 4;
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut deg_gb).range(0..=500)).changed() {
+                                        write_u16(&mut self.raw_buffer, 0x814, deg_gb * 4);
+                                    }
+                                    ui.label("Vmin2PsmDegrationGb").on_hover_text("0x814 (mV * 4)");
+                                });
+                                let mut vmin_b = read_f32(&self.raw_buffer, 0x822);
+                                ui.horizontal(|ui| {
+                                    if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut vmin_b).speed(0.001).fixed_decimals(6)).changed() {
+                                        write_f32(&mut self.raw_buffer, 0x822, vmin_b);
+                                    }
+                                    ui.label("VminB").on_hover_text("0x822");
+                                });
+                                ui.end_row();
+                            });
+                        });
+                        draw_card(&mut cols[1], "PerPartDroopVsetGfxDfll (mV)", |ui| {
+                            egui::Grid::new("mpt_vset_grid").spacing([8.0, 4.0]).show(ui, |ui| {
+                                for i in 0..5 {
+                                    let off = 0x382 + i * 2;
+                                    let mut mv = read_u16(&self.raw_buffer, off) / 4;
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut mv).range(0..=1600)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, mv * 4);
+                                        }
+                                        ui.label(format!("{}", i + 1)).on_hover_text(format!("0x{:03X} (mV * 4)", off));
+                                    });
+                                    if i == 2 { ui.end_row(); }
+                                }
+                            });
+                        });
+                        draw_card(&mut cols[1], "AVFS Override (GHz->V)", |ui| {
+                            let mut gfx_en = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
+                            let mut soc_en = self.static_off_a[1].abs() > 1e-7 || self.static_off_b[1].abs() > 1e-7 || self.static_off_c[1].abs() > 1e-7;
+                            egui::Grid::new("mpt_avfs_ovr_grid").spacing([10.0, 4.0]).show(ui, |ui| {
+                                if crate::ui_theme::green_checkbox(ui, &mut gfx_en, "GFX").changed() && !gfx_en {
+                                    self.static_off_a[0] = 0.0; self.static_off_b[0] = 0.0; self.static_off_c[0] = 0.0;
+                                    self.sync_fields_to_buffer();
+                                }
+                                if crate::ui_theme::green_checkbox(ui, &mut soc_en, "Soc").changed() && !soc_en {
+                                    self.static_off_a[1] = 0.0; self.static_off_b[1] = 0.0; self.static_off_c[1] = 0.0;
+                                    self.sync_fields_to_buffer();
+                                }
+                                ui.end_row();
+                                let mut avfs_changed = false;
+                                for (lbl, arr) in [("a", &mut self.static_off_a), ("b", &mut self.static_off_b), ("c", &mut self.static_off_c)] {
+                                    for v_ref in arr.iter_mut() {
+                                        ui.horizontal(|ui| {
+                                            if ui.add_sized([80.0, 19.0], egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).changed() {
+                                                avfs_changed = true;
+                                            }
+                                            ui.label(lbl);
+                                        });
+                                    }
+                                    ui.end_row();
+                                }
+                                if avfs_changed { self.sync_fields_to_buffer(); }
+                            });
+                        });
+
+                        draw_card(&mut cols[1], "AgingGb Override (GHz->V)", |ui| {
+                            egui::Grid::new("mpt_aging_grid").spacing([10.0, 4.0]).show(ui, |ui| {
+                                ui.strong("GFX"); ui.strong("Soc"); ui.end_row();
+                                for (row_i, suffix) in [(0usize, "m"), (1, "b")] {
+                                    for base in [0x796usize, 0x79E] {
+                                        let off = base + row_i * 4;
+                                        let mut v = read_f32(&self.raw_buffer, off);
+                                        ui.horizontal(|ui| {
+                                            if ui.add_sized([80.0, 19.0], egui::DragValue::new(&mut v).speed(0.001).fixed_decimals(6)).changed() {
+                                                write_f32(&mut self.raw_buffer, off, v);
+                                            }
+                                            ui.label(suffix).on_hover_text(format!("0x{:03X}", off));
+                                        });
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        });
+
+                        cols[1].columns(2, |sub_c| {
+                            draw_card(&mut sub_c[0], "BtcGbGfx DFLL Model", |ui| {
+                                let mut mode = self.raw_buffer[0x80F];
+                                for (val, lbl) in [
+                                    (0u8, "fused piece-wise"),
+                                    (1, "piece-wise linear"),
+                                    (2, "quadratic"),
+                                    (3, "PerPart piece-wise linear"),
+                                ] {
+                                    if ui.radio_value(&mut mode, val, lbl).changed() {
+                                        self.raw_buffer[0x80F] = mode;
+                                    }
+                                }
+                            });
+                            draw_card(&mut sub_c[1], "GfxclkSource", |ui| {
+                                let mut src = self.raw_buffer[0x5E6];
+                                for (val, lbl) in [(0u8, "PLL"), (1, "DFLL")] {
+                                    if ui.radio_value(&mut src, val, lbl).changed() {
+                                        self.raw_buffer[0x5E6] = src;
+                                    }
+                                }
+                            });
+                        });
+                    });
+                });
+
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add_sized([76.0, 24.0], egui::Button::new("OK")).clicked() {
+                            self.sync_fields_to_buffer();
+                            open = false;
+                        }
+                    });
+                });
+            });
+        if !win_open { open = false; }
+        ctx.data_mut(|d| d.insert_temp(id, open));
     }
 }
