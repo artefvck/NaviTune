@@ -10,5 +10,5 @@
 .DS_Store
 *.DS_Store
 Thumbs.db
-Cargo.lock
 /dist
+Cargo.lock
