@@ -4,14 +4,14 @@ use crate::PowerPlayApp;
 use eframe::egui;
 
 const THROTTLER_LEFT: [(usize, &str); 10] = [
-    (0, "TEMP_EDGE"), (1, "TEMP_HOTSPOT"), (2, "TEMP_MEM"), (3, "TEMP_VR_GFX"),
-    (4, "TEMP_VR_MEM0"), (5, "TEMP_VR_MEM1"), (6, "TEMP_VR_SOC"),
-    (7, "TEMP_LIQUID0"), (8, "TEMP_LIQUID1"), (9, "TEMP_PLX"),
+    (1, "TEMP_EDGE"), (2, "TEMP_HOTSPOT"), (3, "TEMP_MEM"), (4, "TEMP_VR_GFX"),
+    (5, "TEMP_VR_MEM0"), (6, "TEMP_VR_MEM1"), (7, "TEMP_VR_SOC"),
+    (8, "TEMP_LIQUID0"), (9, "TEMP_LIQUID1"), (10, "TEMP_PLX"),
 ];
 
 const THROTTLER_RIGHT: [(usize, &str); 9] = [
-    (10, "TDC_GFX"), (11, "TDC_SOC"), (12, "PPT0"), (13, "PPT1"),
-    (14, "PPT2"), (15, "PPT3"), (16, "FIT"), (17, "PPM"), (18, "APCC"),
+    (11, "TDC_GFX"), (12, "TDC_SOC"), (13, "PPT0"), (14, "PPT1"),
+    (15, "PPT2"), (16, "PPT3"), (17, "FIT"), (18, "PPM"), (19, "APCC"),
 ];
 
 const DPM_OVERRIDE_LEFT: [(usize, &str); 8] = [
@@ -32,12 +32,12 @@ impl PowerPlayApp {
         draw_card(ui, "Throttler Control", |ui| {
             ui.vertical_centered(|ui| {
                 let arch = PptArch::detect(&self.raw_buffer);
-                if arch == PptArch::Rdna2 && self.raw_buffer.len() >= 0x36C {
+                if arch == PptArch::Rdna2 && self.raw_buffer.len() >= 0x392 {
                     let mask = u32::from_le_bytes([
-                        self.raw_buffer[0x368], self.raw_buffer[0x369],
-                        self.raw_buffer[0x36A], self.raw_buffer[0x36B],
+                        self.raw_buffer[0x38E], self.raw_buffer[0x38F],
+                        self.raw_buffer[0x390], self.raw_buffer[0x391],
                     ]);
-                    let active = (mask & 0x7FFFF).count_ones();
+                    let active = (mask & 0x000F_FFFE).count_ones();
                     ui.small(format!("Active: {} / 19  |  Hotspot: {} °C", active, self.temp_limits[1]));
                 } else {
                     ui.small(format!("Edge: {} °C  |  Hotspot: {} °C", self.temp_limits[0], self.temp_limits[1]));
@@ -65,7 +65,7 @@ impl PowerPlayApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
-                let mask_off = match arch { PptArch::Rdna2 => Some(0x368usize), _ => None };
+                let mask_off = match arch { PptArch::Rdna2 => Some(0x38Eusize), _ => None };
                 if let Some(off) = mask_off {
                     if off + 4 <= self.raw_buffer.len() {
                         let mut mask = u32::from_le_bytes([
@@ -96,8 +96,8 @@ impl PowerPlayApp {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
-                            if mask != 0x0000_1C06 && ui.small_button("MPT Default (5)").clicked() {
-                                self.raw_buffer[off..off + 4].copy_from_slice(&0x0000_1C06u32.to_le_bytes());
+                            if mask != 0x0000_380C && ui.small_button("MPT Default (5)").clicked() {
+                                self.raw_buffer[off..off + 4].copy_from_slice(&0x0000_380Cu32.to_le_bytes());
                                 self.sync_raw_to_app_fields();
                             }
                             if !self.baseline_buffer.is_empty() && off + 4 <= self.baseline_buffer.len() {
