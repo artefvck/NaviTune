@@ -1,35 +1,157 @@
 use crate::card_layout::draw_card;
+use crate::ppt_arch::PptArch;
 use crate::PowerPlayApp;
 use eframe::egui;
 
-const TEMP_LABELS: [&str; 9] = [
-    "Edge Temp Limit (°C)", "Hotspot Temp Limit (°C)", "Mem Temp Limit (°C)",
-    "VR GFX Temp Limit (°C)", "VR Mem0 Temp Limit (°C)", "VR Mem1 Temp Limit (°C)",
-    "VR Soc Temp Limit (°C)", "Liquid0 Temp Limit (°C)", "Liquid1 Temp Limit (°C)",
+const THROTTLER_LEFT: [(usize, &str); 10] = [
+    (0, "TEMP_EDGE"), (1, "TEMP_HOTSPOT"), (2, "TEMP_MEM"), (3, "TEMP_VR_GFX"),
+    (4, "TEMP_VR_MEM0"), (5, "TEMP_VR_MEM1"), (6, "TEMP_VR_SOC"),
+    (7, "TEMP_LIQUID0"), (8, "TEMP_LIQUID1"), (9, "TEMP_PLX"),
+];
+
+const THROTTLER_RIGHT: [(usize, &str); 9] = [
+    (10, "TDC_GFX"), (11, "TDC_SOC"), (12, "PPT0"), (13, "PPT1"),
+    (14, "PPT2"), (15, "PPT3"), (16, "FIT"), (17, "PPM"), (18, "APCC"),
+];
+
+const DPM_OVERRIDE_LEFT: [(usize, &str); 8] = [
+    (0, "DISABLE_FCLK_PID"), (1, "DISABLE_UCLK_PID"),
+    (2, "DISABLE_VOLT_LINK_VCN_FCLK"), (3, "ENABLE_FREQ_LINK_VCLK_FCLK"),
+    (4, "ENABLE_FREQ_LINK_DCLK_FCLK"), (5, "ENABLE_FREQ_LINK_GFXCLK_SOCCLK"),
+    (6, "ENABLE_FREQ_LINK_GFXCLK_UCLK"), (7, "DISABLE_VOLT_LINK_DCE_FCLK"),
+];
+
+const DPM_OVERRIDE_RIGHT: [(usize, &str); 7] = [
+    (8, "DISABLE_VOLT_LINK_MP0_SOCCLK"), (9, "DISABLE_DFLL_PLL_SHUTDOWN"),
+    (10, "DISABLE_MEMORY_TEMPERATURE_READ"), (11, "DISABLE_VOLT_LINK_VCN_DCEFCLK"),
+    (12, "DISABLE_FAST_FCLK_TIMER"), (13, "DISABLE_VCN_PG"), (14, "DISABLE_FMAX_VMAX"),
 ];
 
 impl PowerPlayApp {
     pub(crate) fn render_more_throttler_card(&mut self, ui: &mut egui::Ui) {
-        draw_card(ui, "Thermal Throttler", |ui| {
-            if self.raw_buffer.is_empty() { ui.label("Load a PPTable first."); return; }
-            let mut changed = false;
-            let arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
-            let max_temps = arch.effective_temp_entries(&self.raw_buffer).min(TEMP_LABELS.len());
-            let base_off = arch.temp_limit_base_offset(&self.raw_buffer);
-            for (idx, lbl) in TEMP_LABELS.iter().take(max_temps).enumerate() {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    changed |= ui.add_sized([86.0, 20.0], egui::DragValue::new(&mut self.temp_limits[idx]).range(0..=150).suffix(" °C")).changed();
-                    if let Some(bo) = base_off {
-                        ui.monospace(format!("0x{:03X}", bo + idx * 2));
-                    }
-                    ui.label(*lbl);
-                });
-            }
-            if self.temp_limits.iter().take(max_temps).any(|&t| t == 0) {
-                ui.small("0 °C = thermal sensor channel disabled in VBIOS");
-            }
-            if changed { self.sync_fields_to_buffer(); }
+        draw_card(ui, "Throttler Control", |ui| {
+            ui.vertical_centered(|ui| {
+                let id = egui::Id::new("mpt_modal_throttler_open");
+                let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+                if ui.add_sized([180.0, 28.0], egui::Button::new("Throttler")).clicked() {
+                    open = !open;
+                    ui.ctx().data_mut(|d| d.insert_temp(id, open));
+                }
+            });
         });
+    }
+
+    pub(crate) fn render_mpt_throttler_modal(&mut self, ctx: &egui::Context) {
+        let id = egui::Id::new("mpt_modal_throttler_open");
+        let mut open = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+        if !open { return; }
+        let mut win_open = true;
+        let arch = PptArch::detect(&self.raw_buffer);
+        egui::Window::new("MorePowerTool - Throttler Settings")
+            .open(&mut win_open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
+                let mask_off = match arch {
+                    PptArch::Rdna2 => Some(0x368usize),
+                    PptArch::Rdna3 => Some(0x384usize),
+                    _ => None,
+                };
+                if let Some(off) = mask_off {
+                    if off + 4 <= self.raw_buffer.len() {
+                        let mut mask = u32::from_le_bytes([
+                            self.raw_buffer[off], self.raw_buffer[off + 1],
+                            self.raw_buffer[off + 2], self.raw_buffer[off + 3],
+                        ]);
+                        let mut changed = false;
+                        ui.columns(2, |cols| {
+                            for (bit, name) in THROTTLER_LEFT {
+                                let mut en = (mask & (1 << bit)) != 0;
+                                if crate::ui_theme::green_checkbox(&mut cols[0], &mut en, name).changed() {
+                                    if en { mask |= 1 << bit; } else { mask &= !(1 << bit); }
+                                    changed = true;
+                                }
+                            }
+                            for (bit, name) in THROTTLER_RIGHT {
+                                let mut en = (mask & (1 << bit)) != 0;
+                                if crate::ui_theme::green_checkbox(&mut cols[1], &mut en, name).changed() {
+                                    if en { mask |= 1 << bit; } else { mask &= !(1 << bit); }
+                                    changed = true;
+                                }
+                            }
+                        });
+                        if changed { self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes()); }
+                        ui.add_space(4.0);
+                        ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
+                    }
+                } else {
+                    ui.weak("ThrottlerPolicy bitmask is RDNA 2 / RDNA 3 only; edit TempLimit[0..8] in Curve tab.");
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add_sized([76.0, 24.0], egui::Button::new("OK")).clicked() { open = false; }
+                    });
+                });
+            });
+        if !win_open { open = false; }
+        ctx.data_mut(|d| d.insert_temp(id, open));
+    }
+
+    pub(crate) fn render_mpt_dpm_overrides_modal(&mut self, ctx: &egui::Context) {
+        let id = egui::Id::new("mpt_modal_dpm_open");
+        let mut open = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+        if !open { return; }
+        let mut win_open = true;
+        let arch = PptArch::detect(&self.raw_buffer);
+        egui::Window::new("MorePowerTool - Debug DPM Overrides")
+            .open(&mut win_open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
+                let dbg_off = match arch { PptArch::Rdna2 => Some(0x826usize), _ => None };
+                if let Some(off) = dbg_off {
+                    if off + 4 <= self.raw_buffer.len() {
+                        let mut mask = u32::from_le_bytes([
+                            self.raw_buffer[off], self.raw_buffer[off + 1],
+                            self.raw_buffer[off + 2], self.raw_buffer[off + 3],
+                        ]);
+                        let mut changed = false;
+                        ui.columns(2, |cols| {
+                            for (bit, name) in DPM_OVERRIDE_LEFT {
+                                let mut en = (mask & (1 << bit)) != 0;
+                                if crate::ui_theme::green_checkbox(&mut cols[0], &mut en, name).changed() {
+                                    if en { mask |= 1 << bit; } else { mask &= !(1 << bit); }
+                                    changed = true;
+                                }
+                            }
+                            for (bit, name) in DPM_OVERRIDE_RIGHT {
+                                let mut en = (mask & (1 << bit)) != 0;
+                                if crate::ui_theme::green_checkbox(&mut cols[1], &mut en, name).changed() {
+                                    if en { mask |= 1 << bit; } else { mask &= !(1 << bit); }
+                                    changed = true;
+                                }
+                            }
+                        });
+                        if changed { self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes()); }
+                        ui.add_space(4.0);
+                        ui.small(format!("DebugOverrides @ 0x{:03X} = 0x{:08X}", off, mask));
+                    }
+                } else {
+                    ui.weak("Debug DPM Overrides bitmask is RDNA 2 (SMU 11.0) only.");
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add_sized([76.0, 24.0], egui::Button::new("OK")).clicked() { open = false; }
+                    });
+                });
+            });
+        if !win_open { open = false; }
+        ctx.data_mut(|d| d.insert_temp(id, open));
     }
 }
