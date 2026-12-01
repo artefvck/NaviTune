@@ -236,16 +236,26 @@ impl PowerPlayApp {
                             });
                         });
                         draw_card(&mut cols[1], "AVFS Override (GHz->V)", |ui| {
-                            let mut gfx_en = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
-                            let mut soc_en = self.static_off_a[1].abs() > 1e-7 || self.static_off_b[1].abs() > 1e-7 || self.static_off_c[1].abs() > 1e-7;
+                            let gfx_nonzero = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7;
+                            let soc_nonzero = self.static_off_a[1].abs() > 1e-7 || self.static_off_b[1].abs() > 1e-7 || self.static_off_c[1].abs() > 1e-7;
+                            let id_g = egui::Id::new(("mpt_avfs_gfx_en", self.baseline_gen));
+                            let id_s = egui::Id::new(("mpt_avfs_soc_en", self.baseline_gen));
+                            let mut gfx_en = ui.ctx().data(|d| d.get_temp::<bool>(id_g).unwrap_or(false)) || gfx_nonzero;
+                            let mut soc_en = ui.ctx().data(|d| d.get_temp::<bool>(id_s).unwrap_or(false)) || soc_nonzero;
                             egui::Grid::new("mpt_avfs_ovr_grid").spacing([10.0, 4.0]).show(ui, |ui| {
-                                if crate::ui_theme::green_checkbox(ui, &mut gfx_en, "GFX").changed() && !gfx_en {
-                                    self.static_off_a[0] = 0.0; self.static_off_b[0] = 0.0; self.static_off_c[0] = 0.0;
-                                    self.sync_fields_to_buffer();
+                                if crate::ui_theme::green_checkbox(ui, &mut gfx_en, "GFX").changed() {
+                                    ui.ctx().data_mut(|d| d.insert_temp(id_g, gfx_en));
+                                    if !gfx_en {
+                                        self.static_off_a[0] = 0.0; self.static_off_b[0] = 0.0; self.static_off_c[0] = 0.0;
+                                        self.sync_fields_to_buffer();
+                                    }
                                 }
-                                if crate::ui_theme::green_checkbox(ui, &mut soc_en, "Soc").changed() && !soc_en {
-                                    self.static_off_a[1] = 0.0; self.static_off_b[1] = 0.0; self.static_off_c[1] = 0.0;
-                                    self.sync_fields_to_buffer();
+                                if crate::ui_theme::green_checkbox(ui, &mut soc_en, "Soc").changed() {
+                                    ui.ctx().data_mut(|d| d.insert_temp(id_s, soc_en));
+                                    if !soc_en {
+                                        self.static_off_a[1] = 0.0; self.static_off_b[1] = 0.0; self.static_off_c[1] = 0.0;
+                                        self.sync_fields_to_buffer();
+                                    }
                                 }
                                 ui.end_row();
                                 let mut avfs_changed = false;
