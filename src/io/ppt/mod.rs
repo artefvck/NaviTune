@@ -864,7 +864,7 @@ pub fn apply_tuning_cfg_to_app(app: &mut crate::PowerPlayApp, cfg_text: &str) ->
             "freq_pixclk" => if let Some(x) = p_i32(val) { app.freq_pixclk = x; applied += 1; },
             "freq_phyclk" => if let Some(x) = p_i32(val) { app.freq_phyclk = x; applied += 1; },
             "freq_dtbclk" => if let Some(x) = p_i32(val) { app.freq_dtbclk = x; applied += 1; },
-            "freq_fclk" => if let Some(x) = p_i32(val) { app.freq_fclk = x; if app.fclk_boost_freq == 0 { app.fclk_boost_freq = x[1]; } applied += 1; },
+            "freq_fclk" => if let Some(x) = p_i32(val) { app.freq_fclk = x; app.fclk_boost_freq = x[1]; applied += 1; },
             "fclk_boost_freq" => if let Ok(n) = val.parse() { app.fclk_boost_freq = n; app.freq_fclk[1] = n; applied += 1; },
             "pcie_gen_speed" => if let Some(x) = p_i32(val) { app.pcie_gen_speed = x; applied += 1; },
             "pcie_lane_count" => if let Some(x) = p_i32(val) { app.pcie_lane_count = x; applied += 1; },
