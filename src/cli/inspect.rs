@@ -90,6 +90,8 @@ pub(super) fn cmd_dump_all_json(path: &str) -> Result<(), String> {
   "volt_soc_mv": [{}, {}],
   "power_limit_w": {},
   "tdc_a": [{}, {}],
+  "throttler_policy_hex": "0x{:08X}",
+  "debug_overrides_hex": "0x{:08X}",
   "temp_limits_c": {:?},
   "fan": {{ "pwm_min": {}, "max_rpm": {}, "target_temp_c": {}, "zero_rpm": {} }},
   "supported_cards": [{}]
@@ -120,6 +122,8 @@ pub(super) fn cmd_dump_all_json(path: &str) -> Result<(), String> {
         app.power_limit_w,
         app.tdc_gfx,
         app.tdc_soc,
+        if arch == PptArch::Rdna2 && app.raw_buffer.len() >= 0x392 { u32::from_le_bytes([app.raw_buffer[0x38E], app.raw_buffer[0x38F], app.raw_buffer[0x390], app.raw_buffer[0x391]]) } else { 0 },
+        if arch == PptArch::Rdna2 && app.raw_buffer.len() >= 0x82A { u32::from_le_bytes([app.raw_buffer[0x826], app.raw_buffer[0x827], app.raw_buffer[0x828], app.raw_buffer[0x829]]) } else { 0 },
         app.temp_limits,
         app.fan_pwm_min,
         app.fan_max_rpm,

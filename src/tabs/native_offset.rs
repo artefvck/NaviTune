@@ -225,7 +225,10 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ("Power", "power_limit_ac[0..3]", 0x346, 8, format!("{:?} W", {t.power_limit_ac})),
         ("Power", "tdc_limit_gfx / soc", off("tdc_gfx"), 4, format!("{} A / {} A", {t.tdc_limit_gfx}, {t.tdc_limit_soc})),
         ("Thermal", "temp_limit[0..9]", 0x356, 18, format!("{:?} °C", {t.temp_limit})),
-        ("Voltage", "ulv_voltage_vmin / vmax", off("ulv_gfx"), 8, format!("GFX={}..{}mV, Soc={}..{}mV", {t.ulv_voltage_vmin_gfx}/4, {t.ulv_voltage_vmax_gfx}/4, {t.ulv_voltage_vmin_soc}/4, {t.ulv_voltage_vmax_soc}/4)),
+        ("Power", "socket_power_limit_ac_tau[0..3]", 0x336, 8, format!("[{}, {}, {}, {}] ms", u16::from_le_bytes([b[0x336], b[0x337]]), u16::from_le_bytes([b[0x338], b[0x339]]), u16::from_le_bytes([b[0x33A], b[0x33B]]), u16::from_le_bytes([b[0x33C], b[0x33D]]))),
+        ("Power", "tdc_limit_tau_gfx / soc", 0x352, 4, format!("{} / {} ms", u16::from_le_bytes([b[0x352], b[0x353]]), u16::from_le_bytes([b[0x354], b[0x355]]))),
+        ("Voltage", "per_part_droop_vset_gfx[0..4]", 0x382, 10, format!("[{}, {}, {}, {}, {}] mV", u16::from_le_bytes([b[0x382], b[0x383]])/4, u16::from_le_bytes([b[0x384], b[0x385]])/4, u16::from_le_bytes([b[0x386], b[0x387]])/4, u16::from_le_bytes([b[0x388], b[0x389]])/4, u16::from_le_bytes([b[0x38A], b[0x38B]])/4)),
+        ("Thermal", "throttler_policy (u32)", 0x38E, 4, { let m = u32::from_le_bytes([b[0x38E], b[0x38F], b[0x390], b[0x391]]); format!("0x{:08X} ({}/19 active)", m, (m & 0x000F_FFFE).count_ones()) }),
         ("Voltage", "min/max_voltage_gfx", off("volt_gfx"), 8, format!("{}..{} mV", {t.min_voltage_gfx} / 4, {t.max_voltage_gfx} / 4)),
         ("Voltage", "min/max_voltage_soc", off("volt_soc"), 8, format!("{}..{} mV", {t.min_voltage_soc} / 4, {t.max_voltage_soc} / 4)),
         ("Voltage", "tvmin / vmin_low / vmin_high", off("tvmin_gfx"), 16, format!("T={}°C, Low={}mV, High={}mV", {t.tvmin_gfx}, {t.vmin_low_gfx}/4, {t.vmin_high_gfx}/4)),
@@ -240,8 +243,15 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ("PCIe", "pcie_gen / lanes / lclk", 0x6F6, 8, format!("Gen {:?}, Lanes {:?}, LCLK {:?}", {t.pcie_gen_speed}, {t.pcie_lane_count}, {t.lclk_freq})),
         ("Fan", "fan_stop_temp / fan_start_temp", 0x6FE, 4, format!("Stop={}°C, Start={}°C", {t.fan_stop_temp}, {t.fan_start_temp})),
         ("Fan", "fan_pwm_min..target_gfx", off("fan_pwm_min"), 17, format!("PWM={}%, MaxRPM={}, Tgt={}°C, ZeroRPM={}", {t.fan_pwm_min}, {t.fan_max_rpm}, {t.fan_target_temp}, {t.fan_zero_rpm_enable})),
+        ("Curve", "gfxclk_source", 0x5E6, 1, if b[0x5E6] == 1 { "1 (DFLL)".into() } else { format!("{} (PLL)", b[0x5E6]) }),
+        ("Curve", "per_part_droop_model[0..4]", 0x5EA, 60, format!("Bin0 a={:.6}, b={:.6}, c={:.6}", f32::from_le_bytes([b[0x5EA], b[0x5EB], b[0x5EC], b[0x5ED]]), f32::from_le_bytes([b[0x5EE], b[0x5EF], b[0x5F0], b[0x5F1]]), f32::from_le_bytes([b[0x5F2], b[0x5F3], b[0x5F4], b[0x5F5]]))),
         ("Curve", "static_volt_gfx (a,b,c)", off("curve_gfx"), 12, format!("a={:.6}, b={:.6}, c={:.6}", {t.static_volt_gfx.a}, {t.static_volt_gfx.b}, {t.static_volt_gfx.c})),
+        ("Curve", "dbtc_gb_gfx_pll / dfll / soc", 0x772, 36, format!("Pll.a={:.6}, Dfll.a={:.6}, Soc.a={:.6}", f32::from_le_bytes([b[0x772], b[0x773], b[0x774], b[0x775]]), f32::from_le_bytes([b[0x77E], b[0x77F], b[0x780], b[0x781]]), f32::from_le_bytes([b[0x78A], b[0x78B], b[0x78C], b[0x78D]]))),
+        ("Curve", "aging_gb_gfx / soc", 0x796, 16, format!("GFX(m={:.6}, b={:.6}) Soc(m={:.6}, b={:.6})", f32::from_le_bytes([b[0x796], b[0x797], b[0x798], b[0x799]]), f32::from_le_bytes([b[0x79A], b[0x79B], b[0x79C], b[0x79D]]), f32::from_le_bytes([b[0x79E], b[0x79F], b[0x7A0], b[0x7A1]]), f32::from_le_bytes([b[0x7A2], b[0x7A3], b[0x7A4], b[0x7A5]]))),
+        ("Curve", "static_volt_offset_gfx / soc", 0x7AA, 24, format!("GFX a={:.6}, b={:.6}, c={:.6}", {t.static_volt_offset_gfx.a}, {t.static_volt_offset_gfx.b}, {t.static_volt_offset_gfx.c})),
         ("DcBtc", "dctol / dcbtc_max / gb", off("dctol"), 20, format!("DcTol={}/{} | Max={}/{} mV | GB={}/{} mV", {t.dctol_gfx}, {t.dctol_soc}, {t.dcbtc_max_gfx}/4, {t.dcbtc_max_soc}/4, {t.dcbtc_gb_gfx}/4, {t.dcbtc_gb_soc}/4)),
+        ("Curve", "vc_btc_params (en, model, vmin)", 0x80E, 24, format!("En={}, Model={}, VminT0={}mV", b[0x80E], b[0x80F], u16::from_le_bytes([b[0x810], b[0x811]])/4)),
+        ("SMU", "debug_overrides (u32)", 0x826, 4, { let m = u32::from_le_bytes([b[0x826], b[0x827], b[0x828], b[0x829]]); format!("0x{:08X} ({}/15 active)", m, (m & 0x7FFF).count_ones()) }),
     ]))
 }
 
