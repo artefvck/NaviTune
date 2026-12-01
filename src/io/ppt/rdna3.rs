@@ -48,6 +48,7 @@ impl PowerPlayApp {
             self.freq_gfx = [gfx_min, { t3.freq_gfx_max } as i32];
             self.freq_soc = [500, { t3.freq_soc_max } as i32];
             self.freq_fclk = [{ t3.freq_fclk_min } as i32, { t3.freq_fclk_max } as i32];
+            self.fclk_boost_freq = self.freq_fclk[1];
             self.tdc_gfx = { t3.tdc_limit_gfx } as i32;
             self.tdc_soc = { t3.tdc_limit_soc } as i32;
             for i in 0..4 {
@@ -137,8 +138,9 @@ impl PowerPlayApp {
             }
             t3.freq_gfx_max = self.freq_gfx[1] as u16;
             t3.freq_soc_max = self.freq_soc[1] as u16;
+            let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
             t3.freq_fclk_min = self.freq_fclk[0] as u16;
-            t3.freq_fclk_max = self.freq_fclk[1] as u16;
+            t3.freq_fclk_max = fclk_hi as u16;
             t3.tdc_limit_gfx = self.tdc_gfx as u16;
             t3.tdc_limit_soc = self.tdc_soc as u16;
             for i in 0..4 {
