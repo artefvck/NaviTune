@@ -28,22 +28,14 @@ impl PowerPlayApp {
         if !open { return; }
         let mut win_open = true;
         let arch = PptArch::detect(&self.raw_buffer);
-        egui::Window::new("More Power Limit Settings")
+        let mpt = arch.mpt_layout(&self.raw_buffer);
+        egui::Window::new(format!("More Power Limit Settings ({} · {})", arch.label(), arch.smu_generation()))
             .open(&mut win_open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
-                let (ppt_base, tau_base, tdc_base, tdc_tau_base, has_4ppt) = match arch {
-                    PptArch::Rdna2 => (Some(0x32Eusize), Some(0x336usize), Some(0x34Eusize), Some(0x352usize), true),
-                    PptArch::Rdna3 => (Some(0x350usize), None, Some(0x366usize), None, false),
-                    PptArch::Rdna1 if self.raw_buffer.len() >= 1924 => (Some(0x0B7usize), Some(0x0BFusize), Some(0x0D7usize), Some(0x0DBusize), true),
-                    PptArch::Rdna1 => (Some(0x1E2 + 0x00C), Some(0x1E2 + 0x014), Some(0x1E2 + 0x030), None, true),
-                    PptArch::Vega20 if self.raw_buffer.len() >= 1924 => (Some(0x11Dusize), Some(0x125usize), Some(0x13Dusize), Some(0x141usize), true),
-                    _ => (None, None, None, None, false),
-                };
-
                 let read_u16 = |buf: &[u8], off: usize| -> i32 {
                     if off + 2 <= buf.len() { u16::from_le_bytes([buf[off], buf[off + 1]]) as i32 } else { 0 }
                 };
@@ -56,10 +48,9 @@ impl PowerPlayApp {
 
                 ui.columns(2, |cols| {
                     draw_card(&mut cols[0], "Power Limits (W)", |ui| {
-                        if let Some(pb) = ppt_base {
-                            let count = if has_4ppt { 4 } else { 2 };
-                            for i in 0..count {
-                                let off = pb + i * 2;
+                        if let Some(pwr) = mpt.power {
+                            for i in 0..pwr.ppt_count {
+                                let off = pwr.ppt_base + i * 2;
                                 let mut v = if i == 0 { self.power_limit_w } else { read_u16(&self.raw_buffer, off) };
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([82.0, 20.0], egui::DragValue::new(&mut v).range(0..=1500)).changed() {
@@ -70,11 +61,11 @@ impl PowerPlayApp {
                                     ui.label(format!("PPT{}", i)).on_hover_text(format!("socket_power_limit_ac[{}] @ 0x{:03X}", i, off));
                                 });
                             }
-                        } else { ui.weak("Not present in this PPTable revision."); }
+                        } else { ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation())); }
                     });
 
                     draw_card(&mut cols[1], "Power Limits Tau (ms)", |ui| {
-                        if let Some(tb) = tau_base {
+                        if let Some(tb) = mpt.power.and_then(|p| p.ppt_tau_base) {
                             for i in 0..4 {
                                 let off = tb + i * 2;
                                 let mut v = read_u16(&self.raw_buffer, off);
@@ -86,30 +77,30 @@ impl PowerPlayApp {
                                     ui.label(format!("PPT{}", i)).on_hover_text(format!("socket_power_limit_ac_tau[{}] @ 0x{:03X}", i, off));
                                 });
                             }
-                        } else { ui.weak("Not present in this PPTable revision."); }
+                        } else { ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation())); }
                     });
                 });
 
                 ui.columns(2, |cols| {
                     draw_card(&mut cols[0], "TDC Limits (A)", |ui| {
-                        if let Some(tdc_b) = tdc_base {
+                        if let Some(pwr) = mpt.power {
                             ui.horizontal(|ui| {
                                 if ui.add_sized([82.0, 20.0], egui::DragValue::new(&mut self.tdc_gfx).range(0..=1000)).changed() {
                                     self.sync_fields_to_buffer();
                                 }
-                                ui.label("GFX").on_hover_text(format!("tdc_limit_gfx @ 0x{:03X}", tdc_b));
+                                ui.label("GFX").on_hover_text(format!("tdc_limit_gfx @ 0x{:03X}", pwr.tdc_base));
                             });
                             ui.horizontal(|ui| {
                                 if ui.add_sized([82.0, 20.0], egui::DragValue::new(&mut self.tdc_soc).range(0..=1000)).changed() {
                                     self.sync_fields_to_buffer();
                                 }
-                                ui.label("Soc").on_hover_text(format!("tdc_limit_soc @ 0x{:03X}", tdc_b + 2));
+                                ui.label("Soc").on_hover_text(format!("tdc_limit_soc @ 0x{:03X}", pwr.tdc_base + 2));
                             });
-                        } else { ui.weak("Not present in this PPTable revision."); }
+                        } else { ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation())); }
                     });
 
                     draw_card(&mut cols[1], "TDC Limits Tau (ms)", |ui| {
-                        if let Some(tt_b) = tdc_tau_base {
+                        if let Some(tt_b) = mpt.power.and_then(|p| p.tdc_tau_base) {
                             for (idx, lbl) in [(0usize, "GFX"), (1, "Soc")] {
                                 let off = tt_b + idx * 2;
                                 let mut v = read_u16(&self.raw_buffer, off);
@@ -121,12 +112,11 @@ impl PowerPlayApp {
                                     ui.label(lbl).on_hover_text(format!("tdc_limit_tau[{}] @ 0x{:03X}", idx, off));
                                 });
                             }
-                        } else { ui.weak("Not present in this PPTable revision."); }
+                        } else { ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation())); }
                     });
                 });
 
                 if raw_dirty { self.sync_raw_to_app_fields(); }
-
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

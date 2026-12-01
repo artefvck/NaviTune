@@ -1,4 +1,39 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MptPowerLayout {
+    pub ppt_base: usize,
+    pub ppt_count: usize,
+    pub ppt_tau_base: Option<usize>,
+    pub tdc_base: usize,
+    pub tdc_tau_base: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MptDfllCurveLayout {
+    pub droop_vset_base: usize,
+    pub gfxclk_source_off: usize,
+    pub droop_model_base: usize,
+    pub dbtc_gb_bases: [usize; 3],
+    pub aging_gb_bases: [usize; 2],
+    pub vc_btc_en_off: usize,
+    pub dfll_model_off: usize,
+    pub vc_btc_vmin_t0_off: usize,
+    pub vc_btc_aging_off: usize,
+    pub vc_btc_deg_gb_off: usize,
+    pub vc_btc_psm_a_off: usize,
+    pub vc_btc_psm_b_off: usize,
+    pub vc_btc_vmin_a_off: usize,
+    pub vc_btc_vmin_b_off: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MptArchLayout {
+    pub power: Option<MptPowerLayout>,
+    pub throttler_policy: Option<(usize, u32)>,
+    pub debug_overrides: Option<(usize, u32)>,
+    pub dfll_curve: Option<MptDfllCurveLayout>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PptCard {
     PowerAndCurrent,
     CoreVoltage,
@@ -890,6 +925,88 @@ impl PptArch {
                     "Dynamic SMU PWM Target + Interactive 2D Fan Curve Plot"
                 }
             }
+        }
+    }
+
+    pub fn mpt_layout(self, buf: &[u8]) -> MptArchLayout {
+        use std::mem::offset_of;
+        match self {
+            Self::Rdna2 => MptArchLayout {
+                power: Some(MptPowerLayout {
+                    ppt_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, socket_power_limit_ac),
+                    ppt_count: 4,
+                    ppt_tau_base: Some(offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, socket_power_limit_ac) + 8),
+                    tdc_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, tdc_limit_gfx),
+                    tdc_tau_base: Some(offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, tdc_limit_gfx) + 4),
+                }),
+                throttler_policy: if buf.len() >= 0x392 { Some((0x38E, 0x000F_FFFE)) } else { None },
+                debug_overrides: if buf.len() >= 0x82A { Some((0x826, 0x7FFF)) } else { None },
+                dfll_curve: if buf.len() >= 0x826 {
+                    Some(MptDfllCurveLayout {
+                        droop_vset_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, ulv_voltage_vmin_gfx),
+                        gfxclk_source_off: 0x5E6,
+                        droop_model_base: 0x5EA,
+                        dbtc_gb_bases: [0x772, 0x77E, 0x78A],
+                        aging_gb_bases: [0x796, 0x79E],
+                        vc_btc_en_off: 0x80E,
+                        dfll_model_off: 0x80F,
+                        vc_btc_vmin_t0_off: 0x810,
+                        vc_btc_aging_off: 0x812,
+                        vc_btc_deg_gb_off: 0x814,
+                        vc_btc_psm_a_off: 0x816,
+                        vc_btc_psm_b_off: 0x81A,
+                        vc_btc_vmin_a_off: 0x81E,
+                        vc_btc_vmin_b_off: 0x822,
+                    })
+                } else {
+                    None
+                },
+            },
+            Self::Rdna3 => MptArchLayout {
+                power: Some(MptPowerLayout {
+                    ppt_base: offset_of!(crate::pptable_rdna3::AtomSmcDpmInfoV4_12, socket_power_limit_ac),
+                    ppt_count: 2,
+                    ppt_tau_base: None,
+                    tdc_base: offset_of!(crate::pptable_rdna3::AtomSmcDpmInfoV4_12, tdc_limit_gfx),
+                    tdc_tau_base: None,
+                }),
+                throttler_policy: None,
+                debug_overrides: None,
+                dfll_curve: None,
+            },
+            Self::Rdna1 => {
+                let power = if let Some(r1) = crate::pptable_rdna1::Rdna1ParsedState::parse(buf) {
+                    Some(MptPowerLayout {
+                        ppt_base: r1.outer_sz + 0x00C,
+                        ppt_count: 4,
+                        ppt_tau_base: Some(r1.outer_sz + 0x014),
+                        tdc_base: r1.outer_sz + 0x030,
+                        tdc_tau_base: None,
+                    })
+                } else {
+                    Some(MptPowerLayout {
+                        ppt_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac),
+                        ppt_count: 4,
+                        ppt_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac_tau)),
+                        tdc_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx),
+                        tdc_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx) + 4),
+                    })
+                };
+                MptArchLayout { power, throttler_policy: None, debug_overrides: None, dfll_curve: None }
+            }
+            Self::Vega20 if buf.len() >= 1924 => MptArchLayout {
+                power: Some(MptPowerLayout {
+                    ppt_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac),
+                    ppt_count: 4,
+                    ppt_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac_tau)),
+                    tdc_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx),
+                    tdc_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx) + 4),
+                }),
+                throttler_policy: None,
+                debug_overrides: None,
+                dfll_curve: None,
+            },
+            _ => MptArchLayout { power: None, throttler_policy: None, debug_overrides: None, dfll_curve: None },
         }
     }
 
