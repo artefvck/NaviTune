@@ -7,6 +7,11 @@ impl PowerPlayApp {
     pub(crate) fn render_more_power_settings_card(&mut self, ui: &mut egui::Ui) {
         draw_card(ui, "More Power Limits", |ui| {
             ui.vertical_centered(|ui| {
+                ui.small(format!(
+                    "PPT0: {} W  |  TDC GFX: {} A  |  Soc: {} A",
+                    self.power_limit_w, self.tdc_gfx, self.tdc_soc
+                ));
+                ui.add_space(4.0);
                 let id = egui::Id::new("mpt_modal_power_open");
                 let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
                 if ui.add_sized([180.0, 28.0], egui::Button::new("Power Settings")).clicked() {
@@ -58,6 +63,7 @@ impl PowerPlayApp {
                                 let mut v = if i == 0 { self.power_limit_w } else { read_u16(&self.raw_buffer, off) };
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([82.0, 20.0], egui::DragValue::new(&mut v).range(0..=1500)).changed() {
+                                        if i == 0 { self.power_limit_w = v; }
                                         write_u16(&mut self.raw_buffer, off, v);
                                         raw_dirty = true;
                                     }
