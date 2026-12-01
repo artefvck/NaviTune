@@ -567,6 +567,7 @@ impl PowerPlayApp {
                 self.vbios_buffer = None;
                 self.vbios_ppt_offset = None;
                 self.loaded_file = None;
+                #[cfg(target_os = "linux")]
                 let len_cur = bytes.len();
                 self.apply_ppt_bytes(bytes, &entry.label);
                 #[cfg(target_os = "linux")]
