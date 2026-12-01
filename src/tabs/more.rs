@@ -43,8 +43,25 @@ impl PowerPlayApp {
         match sub {
             MoreSubTab::PowerThrottler => {
                 self.render_more_power_settings_card(ui);
+                let arch = PptArch::detect(&self.raw_buffer);
                 draw_card(ui, "More Curve", |ui| {
                     ui.vertical_centered(|ui| {
+                        if arch == PptArch::Rdna2 && self.raw_buffer.len() >= 0x826 {
+                            let mdl = match self.raw_buffer[0x80F] {
+                                0 => "fused piece-wise",
+                                1 => "piece-wise linear",
+                                2 => "quadratic",
+                                3 => "PerPart piece-wise",
+                                m => if m > 3 { "custom" } else { "unknown" },
+                            };
+                            let src = if self.raw_buffer[0x5E6] == 1 { "DFLL" } else { "PLL" };
+                            let avfs_on = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7
+                                || self.static_off_a[1].abs() > 1e-7 || self.static_off_b[1].abs() > 1e-7 || self.static_off_c[1].abs() > 1e-7;
+                            ui.small(format!("Model: {}  |  Src: {}  |  AVFS Off: {}", mdl, src, if avfs_on { "Active" } else { "0" }));
+                        } else {
+                            ui.small(format!("AVFS Off GFX a={:.4}  |  Soc a={:.4}", self.static_off_a[0], self.static_off_a[1]));
+                        }
+                        ui.add_space(4.0);
                         let id = egui::Id::new("mpt_modal_curve_open");
                         let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
                         if ui.add_sized([180.0, 28.0], egui::Button::new("Curve Settings")).clicked() {
@@ -56,6 +73,17 @@ impl PowerPlayApp {
                 self.render_more_throttler_card(ui);
                 draw_card(ui, "Debug Overrides", |ui| {
                     ui.vertical_centered(|ui| {
+                        if arch == PptArch::Rdna2 && self.raw_buffer.len() >= 0x82A {
+                            let mask = u32::from_le_bytes([
+                                self.raw_buffer[0x826], self.raw_buffer[0x827],
+                                self.raw_buffer[0x828], self.raw_buffer[0x829],
+                            ]);
+                            let active = (mask & 0x7FFF).count_ones();
+                            ui.small(format!("Active: {} / 15  |  Mask: 0x{:08X}", active, mask));
+                        } else {
+                            ui.small("RDNA 2 (SMU 11.0) DebugOverrides @ 0x826");
+                        }
+                        ui.add_space(4.0);
                         let id = egui::Id::new("mpt_modal_dpm_open");
                         let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
                         if ui.add_sized([180.0, 28.0], egui::Button::new("DPM Overrides")).clicked() {
@@ -260,9 +288,10 @@ impl PowerPlayApp {
                                 ui.end_row();
                                 let mut avfs_changed = false;
                                 for (lbl, arr) in [("a", &mut self.static_off_a), ("b", &mut self.static_off_b), ("c", &mut self.static_off_c)] {
-                                    for v_ref in arr.iter_mut() {
+                                    for (dom_i, v_ref) in arr.iter_mut().enumerate() {
+                                        let dom_en = if dom_i == 0 { gfx_en } else { soc_en };
                                         ui.horizontal(|ui| {
-                                            if ui.add_sized([80.0, 19.0], egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).changed() {
+                                            if ui.add_enabled(dom_en, egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).changed() {
                                                 avfs_changed = true;
                                             }
                                             ui.label(lbl);

@@ -31,6 +31,18 @@ impl PowerPlayApp {
     pub(crate) fn render_more_throttler_card(&mut self, ui: &mut egui::Ui) {
         draw_card(ui, "Throttler Control", |ui| {
             ui.vertical_centered(|ui| {
+                let arch = PptArch::detect(&self.raw_buffer);
+                if arch == PptArch::Rdna2 && self.raw_buffer.len() >= 0x36C {
+                    let mask = u32::from_le_bytes([
+                        self.raw_buffer[0x368], self.raw_buffer[0x369],
+                        self.raw_buffer[0x36A], self.raw_buffer[0x36B],
+                    ]);
+                    let active = (mask & 0x7FFFF).count_ones();
+                    ui.small(format!("Active: {} / 19  |  Hotspot: {} °C", active, self.temp_limits[1]));
+                } else {
+                    ui.small(format!("Edge: {} °C  |  Hotspot: {} °C", self.temp_limits[0], self.temp_limits[1]));
+                }
+                ui.add_space(4.0);
                 let id = egui::Id::new("mpt_modal_throttler_open");
                 let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id).unwrap_or(false));
                 if ui.add_sized([180.0, 28.0], egui::Button::new("Throttler")).clicked() {
@@ -40,7 +52,6 @@ impl PowerPlayApp {
             });
         });
     }
-
     pub(crate) fn render_mpt_throttler_modal(&mut self, ctx: &egui::Context) {
         let id = egui::Id::new("mpt_modal_throttler_open");
         let mut open = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
@@ -127,7 +138,6 @@ impl PowerPlayApp {
         if !win_open { open = false; }
         ctx.data_mut(|d| d.insert_temp(id, open));
     }
-
     pub(crate) fn render_mpt_dpm_overrides_modal(&mut self, ctx: &egui::Context) {
         let id = egui::Id::new("mpt_modal_dpm_open");
         let mut open = ctx.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
@@ -148,9 +158,6 @@ impl PowerPlayApp {
                             self.raw_buffer[off], self.raw_buffer[off + 1],
                             self.raw_buffer[off + 2], self.raw_buffer[off + 3],
                         ]);
-                        let vcn_pg_disabled = !self.smu_features[22];
-                        if vcn_pg_disabled { mask |= 1 << 13; } else { mask &= !(1 << 13); }
-
                         let mut changed = false;
                         ui.columns(2, |cols| {
                             for (bit, name) in DPM_OVERRIDE_LEFT {
