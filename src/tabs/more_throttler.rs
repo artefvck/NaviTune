@@ -96,6 +96,10 @@ impl PowerPlayApp {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
+                            if mask != 0x0000_1C06 && ui.small_button("MPT Default (5)").clicked() {
+                                self.raw_buffer[off..off + 4].copy_from_slice(&0x0000_1C06u32.to_le_bytes());
+                                self.sync_raw_to_app_fields();
+                            }
                             if !self.baseline_buffer.is_empty() && off + 4 <= self.baseline_buffer.len() {
                                 let base_mask = u32::from_le_bytes([
                                     self.baseline_buffer[off], self.baseline_buffer[off + 1],
@@ -183,7 +187,12 @@ impl PowerPlayApp {
                         }
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            ui.small(format!("DebugOverrides @ 0x{:03X} = 0x{:08X}", off, mask));
+                            ui.small(format!(
+                                "DebugOverrides @ 0x{:03X} = 0x{:08X}  |  SMU VCN_PG (Bit 22): {}",
+                                off,
+                                mask,
+                                if self.smu_features[22] { "ON" } else { "OFF" }
+                            ));
                             if !self.baseline_buffer.is_empty() && off + 4 <= self.baseline_buffer.len() {
                                 let base_mask = u32::from_le_bytes([
                                     self.baseline_buffer[off], self.baseline_buffer[off + 1],
