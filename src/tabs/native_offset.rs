@@ -243,7 +243,7 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ("PCIe", "pcie_gen / lanes / lclk", 0x6F6, 8, format!("Gen {:?}, Lanes {:?}, LCLK {:?}", {t.pcie_gen_speed}, {t.pcie_lane_count}, {t.lclk_freq})),
         ("Fan", "fan_stop_temp / fan_start_temp", 0x6FE, 4, format!("Stop={}°C, Start={}°C", {t.fan_stop_temp}, {t.fan_start_temp})),
         ("Fan", "fan_pwm_min..target_gfx", off("fan_pwm_min"), 17, format!("PWM={}%, MaxRPM={}, Tgt={}°C, ZeroRPM={}", {t.fan_pwm_min}, {t.fan_max_rpm}, {t.fan_target_temp}, {t.fan_zero_rpm_enable})),
-        ("Curve", "gfxclk_source", 0x5E6, 1, if b[0x5E6] == 1 { "1 (DFLL)".into() } else { format!("{} (PLL)", b[0x5E6]) }),
+        ("Curve", "gfxclk_source", 0x5E6, 1, if b[0x5E6] == 0 { "0 (DFLL)".into() } else { format!("{} (PLL)", b[0x5E6]) }),
         ("Curve", "per_part_droop_model[0..4]", 0x5EA, 60, format!("Bin0 a={:.6}, b={:.6}, c={:.6}", f32::from_le_bytes([b[0x5EA], b[0x5EB], b[0x5EC], b[0x5ED]]), f32::from_le_bytes([b[0x5EE], b[0x5EF], b[0x5F0], b[0x5F1]]), f32::from_le_bytes([b[0x5F2], b[0x5F3], b[0x5F4], b[0x5F5]]))),
         ("Curve", "static_volt_gfx (a,b,c)", off("curve_gfx"), 12, format!("a={:.6}, b={:.6}, c={:.6}", {t.static_volt_gfx.a}, {t.static_volt_gfx.b}, {t.static_volt_gfx.c})),
         ("Curve", "dbtc_gb_gfx_pll / dfll / soc", 0x772, 36, format!("Pll.a={:.6}, Dfll.a={:.6}, Soc.a={:.6}", f32::from_le_bytes([b[0x772], b[0x773], b[0x774], b[0x775]]), f32::from_le_bytes([b[0x77E], b[0x77F], b[0x780], b[0x781]]), f32::from_le_bytes([b[0x78A], b[0x78B], b[0x78C], b[0x78D]]))),

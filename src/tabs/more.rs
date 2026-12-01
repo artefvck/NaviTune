@@ -55,7 +55,7 @@ impl PowerPlayApp {
                                 3 => "PerPart piece-wise",
                                 m => if m > 3 { "custom" } else { "unknown" },
                             };
-                            let src = if self.raw_buffer[dfll.gfxclk_source_off] == 1 { "DFLL" } else { "PLL" };
+                            let src = if self.raw_buffer[dfll.gfxclk_source_off] == 0 { "DFLL" } else { "PLL" };
                             let avfs_on = self.static_off_a[0].abs() > 1e-7 || self.static_off_b[0].abs() > 1e-7 || self.static_off_c[0].abs() > 1e-7
                                 || self.static_off_a[1].abs() > 1e-7 || self.static_off_b[1].abs() > 1e-7 || self.static_off_c[1].abs() > 1e-7;
                             ui.small(format!("Model: {}  |  Src: {}  |  AVFS Off: {}", mdl, src, if avfs_on { "Active" } else { "0" }));
@@ -113,7 +113,7 @@ impl PowerPlayApp {
             .open(&mut win_open)
             .collapsible(false)
             .resizable(true)
-            .default_size([740.0, 560.0])
+            .default_size([860.0, 580.0])
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
@@ -202,10 +202,10 @@ impl PowerPlayApp {
                                     ui.label("PsmA").on_hover_text(format!("0x{:03X}", dfll.vc_btc_psm_a_off));
                                 });
                                 ui.end_row();
-                                let mut vmin_t0 = read_u16(&self.raw_buffer, dfll.vc_btc_vmin_t0_off) / 4;
+                                let mut vmin_t0 = read_u16(&self.raw_buffer, dfll.vc_btc_vmin_t0_off) as f64 / 4.0;
                                 ui.horizontal(|ui| {
-                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut vmin_t0).range(0..=1500)).changed() {
-                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_vmin_t0_off, vmin_t0 * 4); curve_raw_dirty = true;
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut vmin_t0).range(0.0..=1500.0).speed(0.25).fixed_decimals(2)).changed() {
+                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_vmin_t0_off, (vmin_t0 * 4.0).round() as i32); curve_raw_dirty = true;
                                     }
                                     ui.label("VminT0").on_hover_text(format!("0x{:03X} (mV * 4)", dfll.vc_btc_vmin_t0_off));
                                 });
@@ -217,10 +217,10 @@ impl PowerPlayApp {
                                     ui.label("PsmB").on_hover_text(format!("0x{:03X}", dfll.vc_btc_psm_b_off));
                                 });
                                 ui.end_row();
-                                let mut fix_aging = read_u16(&self.raw_buffer, dfll.vc_btc_aging_off) / 4;
+                                let mut fix_aging = read_u16(&self.raw_buffer, dfll.vc_btc_aging_off) as f64 / 4.0;
                                 ui.horizontal(|ui| {
-                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut fix_aging).range(0..=500)).changed() {
-                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_aging_off, fix_aging * 4); curve_raw_dirty = true;
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut fix_aging).range(0.0..=500.0).speed(0.25).fixed_decimals(2)).changed() {
+                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_aging_off, (fix_aging * 4.0).round() as i32); curve_raw_dirty = true;
                                     }
                                     ui.label("FixedVminAgingOffset").on_hover_text(format!("0x{:03X} (mV * 4)", dfll.vc_btc_aging_off));
                                 });
@@ -232,10 +232,10 @@ impl PowerPlayApp {
                                     ui.label("VminA").on_hover_text(format!("0x{:03X}", dfll.vc_btc_vmin_a_off));
                                 });
                                 ui.end_row();
-                                let mut deg_gb = read_u16(&self.raw_buffer, dfll.vc_btc_deg_gb_off) / 4;
+                                let mut deg_gb = read_u16(&self.raw_buffer, dfll.vc_btc_deg_gb_off) as f64 / 4.0;
                                 ui.horizontal(|ui| {
-                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut deg_gb).range(0..=500)).changed() {
-                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_deg_gb_off, deg_gb * 4); curve_raw_dirty = true;
+                                    if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut deg_gb).range(0.0..=500.0).speed(0.25).fixed_decimals(2)).changed() {
+                                        write_u16(&mut self.raw_buffer, dfll.vc_btc_deg_gb_off, (deg_gb * 4.0).round() as i32); curve_raw_dirty = true;
                                     }
                                     ui.label("Vmin2PsmDegrationGb").on_hover_text(format!("0x{:03X} (mV * 4)", dfll.vc_btc_deg_gb_off));
                                 });
@@ -293,7 +293,7 @@ impl PowerPlayApp {
                                     for (dom_i, v_ref) in arr.iter_mut().enumerate() {
                                         let dom_en = if dom_i == 0 { gfx_en } else { soc_en };
                                         ui.horizontal(|ui| {
-                                            if ui.add_enabled(dom_en, egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).changed() {
+                                            if ui.add_enabled(dom_en, egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).on_hover_text("GHz -> V").changed() {
                                                 avfs_changed = true;
                                             }
                                             ui.label(lbl);
@@ -340,7 +340,7 @@ impl PowerPlayApp {
                             });
                             draw_card(&mut sub_c[1], "GfxclkSource", |ui| {
                                 let mut src = self.raw_buffer[dfll.gfxclk_source_off];
-                                for (val, lbl) in [(0u8, "PLL"), (1, "DFLL")] {
+                                for (val, lbl) in [(0u8, "DFLL"), (1, "PLL")] {
                                     if ui.radio_value(&mut src, val, lbl).changed() {
                                         self.raw_buffer[dfll.gfxclk_source_off] = src; curve_raw_dirty = true;
                                     }
