@@ -113,7 +113,7 @@ impl PowerPlayApp {
             .open(&mut win_open)
             .collapsible(false)
             .resizable(true)
-            .default_size([860.0, 580.0])
+            .default_size([960.0, 590.0])
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
@@ -171,14 +171,17 @@ impl PowerPlayApp {
                         });
 
                         draw_card(&mut cols[0], "BtcGb Override (GHz->V)", |ui| {
-                            egui::Grid::new("mpt_btcgb_grid").spacing([6.0, 4.0]).show(ui, |ui| {
-                                ui.strong("dBtcGbGfxPll"); ui.strong("dBtcGbGfxDfll"); ui.strong("dBtcGbSoc"); ui.end_row();
+                            egui::Grid::new("mpt_btcgb_grid").spacing([4.0, 4.0]).show(ui, |ui| {
+                                ui.strong("dBtcGbGfxPll").on_hover_text("dBtcGbGfxPll (0x772)");
+                                ui.strong("dBtcGbGfxDfll").on_hover_text("dBtcGbGfxDfll (0x77E)");
+                                ui.strong("dBtcGbSoc").on_hover_text("dBtcGbSoc (0x78A)");
+                                ui.end_row();
                                 for (coeff_i, suffix) in [(0usize, "a"), (1, "b"), (2, "c")] {
                                     for base in dfll.dbtc_gb_bases {
                                         let off = base + coeff_i * 4;
                                         let mut val = read_f32(&self.raw_buffer, off);
                                         ui.horizontal(|ui| {
-                                            if ui.add_sized([74.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
+                                            if ui.add_sized([66.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
                                                 write_f32(&mut self.raw_buffer, off, val); curve_raw_dirty = true;
                                             }
                                             ui.label(suffix).on_hover_text(format!("0x{:03X}", off));
