@@ -59,10 +59,12 @@ impl PowerPlayApp {
                         kv_header_2(ui, "Min", "Max", 62.0);
                         kv_row_2(ui, "GFX", gfx_ctag, &mut self.freq_gfx, 62.0);
                         kv_row_2(ui, "Soc", soc_ctag, &mut self.freq_soc, 62.0);
-                        let prev_fclk_max = self.freq_fclk[1];
-                        kv_row_2(ui, "FCLK", fclk_ctag, &mut self.freq_fclk, 62.0);
-                        if self.freq_fclk[1] != prev_fclk_max {
-                            self.fclk_boost_freq = self.freq_fclk[1];
+                        if arch.has_fclk_domain() {
+                            let prev_fclk_max = self.freq_fclk[1];
+                            kv_row_2(ui, "FCLK", fclk_ctag, &mut self.freq_fclk, 62.0);
+                            if self.freq_fclk[1] != prev_fclk_max {
+                                self.fclk_boost_freq = self.freq_fclk[1];
+                            }
                         }
                         if arch.has_extended_media_clocks() || self.freq_vclk[1] > 0 || self.freq_dispclk[1] > 0 {
                             ui.add_space(4.0);
@@ -79,8 +81,10 @@ impl PowerPlayApp {
                         }
                         if arch.has_extended_media_clocks() {
                             kv_row_2(ui, "DTBCLK", "freq_dtb", &mut self.freq_dtbclk, 62.0);
+                        }
+                        if arch.has_fclk_domain() {
                             let prev_fclk_boost = self.fclk_boost_freq;
-                            kv_row_1(ui, "FCLK Boost", "fclk_boost (0x5D8)", &mut self.fclk_boost_freq, 62.0);
+                            kv_row_1(ui, "FCLK Boost", arch.fclk_boost_offset_label(), &mut self.fclk_boost_freq, 62.0);
                             if self.fclk_boost_freq != prev_fclk_boost {
                                 self.freq_fclk[1] = self.fclk_boost_freq;
                             }

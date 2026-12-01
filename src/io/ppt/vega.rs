@@ -43,6 +43,7 @@ impl PowerPlayApp {
             self.freq_gfx = [ft_gfx[0] as i32, ft_gfx[gfx_n - 1] as i32];
             self.freq_soc = [ft_soc[0] as i32, ft_soc[soc_n - 1] as i32];
             self.freq_fclk = [ft_fclk[0] as i32, ft_fclk[fclk_n - 1] as i32];
+            self.fclk_boost_freq = self.freq_fclk[1];
             let vddci_hi = { v20.vddci_max } as i32 / 4;
             let mvdd_hi = { v20.mvdd_max } as i32 / 4;
             for i in 0..4 {
@@ -222,8 +223,9 @@ impl PowerPlayApp {
             v20.freq_table_gfx[gfx_n - 1] = self.freq_gfx[1].max(0) as u16;
             v20.freq_table_socclk[0] = self.freq_soc[0].max(0) as u16;
             v20.freq_table_socclk[soc_n - 1] = self.freq_soc[1].max(0) as u16;
+            let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
             v20.freq_table_fclk[0] = self.freq_fclk[0].max(0) as u16;
-            v20.freq_table_fclk[fclk_n - 1] = self.freq_fclk[1].max(0) as u16;
+            v20.freq_table_fclk[fclk_n - 1] = fclk_hi.max(0) as u16;
             for i in 0..4 { v20.freq_table_uclk[i] = self.mem_dpm_freq[i][0].max(0) as u16; }
             v20.vddci_max = (self.mem_dpm_volt[3][0].max(0) * 4) as u16;
             v20.mvdd_max = (self.mem_dpm_volt[3][1].max(0) * 4) as u16;

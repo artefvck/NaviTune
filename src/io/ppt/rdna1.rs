@@ -18,6 +18,7 @@ impl PowerPlayApp {
             self.freq_gfx = [r1p.gfx_min as i32, r1p.gfx_max as i32];
             self.freq_soc = [r1p.soc_min as i32, r1p.soc_max as i32];
             self.freq_fclk = [r1p.fclk_min as i32, r1p.fclk_max as i32];
+            self.fclk_boost_freq = self.freq_fclk[1];
             for i in 0..4 {
                 self.mem_dpm_freq[i] = [r1p.uclk_dpm[i] as i32, 1];
                 self.mem_dpm_volt[i] = [r1p.mem_vddci[i] as i32 / 4, r1p.mem_mvdd[i] as i32 / 4];
@@ -123,6 +124,7 @@ impl PowerPlayApp {
             self.freq_gfx = [ft_gfx[0] as i32, ft_gfx[gfx_n - 1] as i32];
             self.freq_soc = [ft_soc[0] as i32, ft_soc[soc_n - 1] as i32];
             self.freq_fclk = [ft_fclk[0] as i32, ft_fclk[fclk_n - 1] as i32];
+            self.fclk_boost_freq = self.freq_fclk[1];
             self.freq_vclk = [ft_vclk[0] as i32, ft_vclk[vclk_n - 1] as i32];
             self.freq_dclk = [ft_dclk[0] as i32, ft_dclk[dclk_n - 1] as i32];
             self.freq_dcefclk = [ft_dcef[0] as i32, ft_dcef[dcef_n - 1] as i32];
@@ -202,8 +204,9 @@ impl PowerPlayApp {
                 r1p.mem_vddci[i] = qmv(self.mem_dpm_volt[i][0], r1p.mem_vddci[i]);
                 r1p.mem_mvdd[i] = qmv(self.mem_dpm_volt[i][1], r1p.mem_mvdd[i]);
             }
+            let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
             r1p.fclk_min = self.freq_fclk[0].max(0) as u16;
-            r1p.fclk_max = self.freq_fclk[1].max(0) as u16;
+            r1p.fclk_max = fclk_hi.max(0) as u16;
             for i in 0..9 { r1p.temp_limit[i] = self.temp_limits[i].max(0) as u16; }
             r1p.fan_stop_temp = self.fan_stop_temp.max(0) as u16;
             r1p.fan_start_temp = self.fan_start_temp.max(0) as u16;
@@ -285,8 +288,9 @@ impl PowerPlayApp {
             t1.freq_table_gfx[gfx_n - 1] = self.freq_gfx[1].max(0) as u16;
             t1.freq_table_socclk[0] = self.freq_soc[0].max(0) as u16;
             t1.freq_table_socclk[soc_n - 1] = self.freq_soc[1].max(0) as u16;
+            let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
             t1.freq_table_fclk[0] = self.freq_fclk[0].max(0) as u16;
-            t1.freq_table_fclk[fclk_n - 1] = self.freq_fclk[1].max(0) as u16;
+            t1.freq_table_fclk[fclk_n - 1] = fclk_hi.max(0) as u16;
             t1.freq_table_vclk[0] = self.freq_vclk[0].max(0) as u16;
             t1.freq_table_vclk[vclk_n - 1] = self.freq_vclk[1].max(0) as u16;
             t1.freq_table_dclk[0] = self.freq_dclk[0].max(0) as u16;

@@ -719,6 +719,20 @@ impl PptArch {
         matches!(self, Self::Rdna2)
     }
 
+    pub fn has_fclk_domain(self) -> bool {
+        matches!(self, Self::Vega20 | Self::Rdna1 | Self::Rdna2 | Self::Rdna3)
+    }
+
+    pub fn fclk_boost_offset_label(self) -> &'static str {
+        match self {
+            Self::Vega20 => "freq_table_fclk[max] (0x20B)",
+            Self::Rdna1 => "freq_table_fclk[max] (0x398 / 0x1A5)",
+            Self::Rdna2 => "freq_fclk[1] (0x5D8)",
+            Self::Rdna3 => "freq_fclk_max (0x62E)",
+            _ => "N/A (GCN4/5)",
+        }
+    }
+
     pub fn supports_card_in_buf(self, card: PptCard, buf: &[u8]) -> bool {
         match card {
             PptCard::FanLimits => match self {
