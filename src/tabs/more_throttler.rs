@@ -82,13 +82,34 @@ impl PowerPlayApp {
                                 }
                             }
                         });
-                        if changed { self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes()); }
+                        if changed {
+                            self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes());
+                            self.sync_raw_to_app_fields();
+                        }
                         ui.add_space(4.0);
                         ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
                     }
                 } else {
-                    ui.weak("ThrottlerPolicy bitmask is RDNA 2 / RDNA 3 only; edit TempLimit[0..8] in Curve tab.");
+                    ui.weak("ThrottlerPolicy bitmask is RDNA 2 / RDNA 3 only.");
                 }
+
+                ui.separator();
+                ui.strong("TempLimit (°C) — Synced with Curve & Safe Tune");
+                let mut temp_changed = false;
+                let labels = ["Edge", "Hotspot", "Mem", "VR_GFX", "VR_Mem0", "VR_Mem1", "VR_Soc", "Liquid0", "Liquid1"];
+                egui::Grid::new("mpt_thr_temp_grid").spacing([8.0, 4.0]).show(ui, |ui| {
+                    for i in 0..9 {
+                        ui.horizontal(|ui| {
+                            ui.label(labels[i]);
+                            if ui.add_sized([48.0, 19.0], egui::DragValue::new(&mut self.temp_limits[i]).range(0..=150)).changed() {
+                                temp_changed = true;
+                            }
+                        });
+                        if i % 3 == 2 { ui.end_row(); }
+                    }
+                });
+                if temp_changed { self.sync_fields_to_buffer(); }
+
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -137,7 +158,10 @@ impl PowerPlayApp {
                                 }
                             }
                         });
-                        if changed { self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes()); }
+                        if changed {
+                            self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes());
+                            self.sync_raw_to_app_fields();
+                        }
                         ui.add_space(4.0);
                         ui.small(format!("DebugOverrides @ 0x{:03X} = 0x{:08X}", off, mask));
                     }

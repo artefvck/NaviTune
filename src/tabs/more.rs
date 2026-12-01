@@ -13,6 +13,21 @@ pub enum MoreSubTab {
 }
 
 impl PowerPlayApp {
+    pub(crate) fn sync_raw_to_app_fields(&mut self) {
+        if self.raw_buffer.is_empty() { return; }
+        let saved_base = self.baseline_buffer.clone();
+        let saved_gen = self.baseline_gen;
+        let saved_status = self.status_msg.clone();
+        let label = self.loaded_file.as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "MorePowerTool Sync".to_string());
+        self.apply_ppt_bytes(self.raw_buffer.clone(), &label);
+        self.baseline_buffer = saved_base;
+        self.baseline_gen = saved_gen;
+        self.status_msg = saved_status;
+    }
+
     pub fn render_debug_more(&mut self, ui: &mut egui::Ui) {
         let sub_id = egui::Id::new("more_active_subtab");
         let mut sub = ui.ctx().data(|d| d.get_temp::<MoreSubTab>(sub_id).unwrap_or_default());
@@ -85,6 +100,7 @@ impl PowerPlayApp {
                 let read_f32 = |buf: &[u8], o: usize| -> f64 {
                     f32::from_le_bytes([buf[o], buf[o + 1], buf[o + 2], buf[o + 3]]) as f64
                 };
+                let mut curve_raw_dirty = false;
                 let write_f32 = |buf: &mut Vec<u8>, o: usize, v: f64| {
                     buf[o..o + 4].copy_from_slice(&(v as f32).to_le_bytes());
                 };
@@ -113,7 +129,7 @@ impl PowerPlayApp {
                                                 let mut val = read_f32(&self.raw_buffer, off);
                                                 ui.horizontal(|ui| {
                                                     if ui.add_sized([74.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
-                                                        write_f32(&mut self.raw_buffer, off, val);
+                                                        write_f32(&mut self.raw_buffer, off, val); curve_raw_dirty = true;
                                                     }
                                                     ui.label(suffix).on_hover_text(format!("PerPartDroop[{}].{} @ 0x{:03X}", bin, suffix, off));
                                                 });
@@ -134,7 +150,7 @@ impl PowerPlayApp {
                                         let mut val = read_f32(&self.raw_buffer, off);
                                         ui.horizontal(|ui| {
                                             if ui.add_sized([74.0, 19.0], egui::DragValue::new(&mut val).speed(0.001).fixed_decimals(6)).changed() {
-                                                write_f32(&mut self.raw_buffer, off, val);
+                                                write_f32(&mut self.raw_buffer, off, val); curve_raw_dirty = true;
                                             }
                                             ui.label(suffix).on_hover_text(format!("0x{:03X}", off));
                                         });
@@ -147,12 +163,12 @@ impl PowerPlayApp {
                             egui::Grid::new("mpt_vcbtc_grid").spacing([8.0, 4.0]).show(ui, |ui| {
                                 let mut vc_en = self.raw_buffer[0x80E] != 0;
                                 if crate::ui_theme::green_checkbox(ui, &mut vc_en, "Enabled").changed() {
-                                    self.raw_buffer[0x80E] = u8::from(vc_en);
+                                    self.raw_buffer[0x80E] = u8::from(vc_en); curve_raw_dirty = true;
                                 }
                                 let mut psm_a = read_f32(&self.raw_buffer, 0x816);
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut psm_a).speed(0.01).fixed_decimals(6)).changed() {
-                                        write_f32(&mut self.raw_buffer, 0x816, psm_a);
+                                        write_f32(&mut self.raw_buffer, 0x816, psm_a); curve_raw_dirty = true;
                                     }
                                     ui.label("PsmA").on_hover_text("0x816");
                                 });
@@ -160,14 +176,14 @@ impl PowerPlayApp {
                                 let mut vmin_t0 = read_u16(&self.raw_buffer, 0x810) / 4;
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut vmin_t0).range(0..=1500)).changed() {
-                                        write_u16(&mut self.raw_buffer, 0x810, vmin_t0 * 4);
+                                        write_u16(&mut self.raw_buffer, 0x810, vmin_t0 * 4); curve_raw_dirty = true;
                                     }
                                     ui.label("VminT0").on_hover_text("0x810 (mV * 4)");
                                 });
                                 let mut psm_b = read_f32(&self.raw_buffer, 0x81A);
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut psm_b).speed(0.001).fixed_decimals(6)).changed() {
-                                        write_f32(&mut self.raw_buffer, 0x81A, psm_b);
+                                        write_f32(&mut self.raw_buffer, 0x81A, psm_b); curve_raw_dirty = true;
                                     }
                                     ui.label("PsmB").on_hover_text("0x81A");
                                 });
@@ -175,14 +191,14 @@ impl PowerPlayApp {
                                 let mut fix_aging = read_u16(&self.raw_buffer, 0x812) / 4;
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut fix_aging).range(0..=500)).changed() {
-                                        write_u16(&mut self.raw_buffer, 0x812, fix_aging * 4);
+                                        write_u16(&mut self.raw_buffer, 0x812, fix_aging * 4); curve_raw_dirty = true;
                                     }
                                     ui.label("FixedVminAgingOffset").on_hover_text("0x812 (mV * 4)");
                                 });
                                 let mut vmin_a = read_f32(&self.raw_buffer, 0x81E);
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut vmin_a).speed(0.05).fixed_decimals(6)).changed() {
-                                        write_f32(&mut self.raw_buffer, 0x81E, vmin_a);
+                                        write_f32(&mut self.raw_buffer, 0x81E, vmin_a); curve_raw_dirty = true;
                                     }
                                     ui.label("VminA").on_hover_text("0x81E");
                                 });
@@ -190,14 +206,14 @@ impl PowerPlayApp {
                                 let mut deg_gb = read_u16(&self.raw_buffer, 0x814) / 4;
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut deg_gb).range(0..=500)).changed() {
-                                        write_u16(&mut self.raw_buffer, 0x814, deg_gb * 4);
+                                        write_u16(&mut self.raw_buffer, 0x814, deg_gb * 4); curve_raw_dirty = true;
                                     }
                                     ui.label("Vmin2PsmDegrationGb").on_hover_text("0x814 (mV * 4)");
                                 });
                                 let mut vmin_b = read_f32(&self.raw_buffer, 0x822);
                                 ui.horizontal(|ui| {
                                     if ui.add_sized([76.0, 19.0], egui::DragValue::new(&mut vmin_b).speed(0.001).fixed_decimals(6)).changed() {
-                                        write_f32(&mut self.raw_buffer, 0x822, vmin_b);
+                                        write_f32(&mut self.raw_buffer, 0x822, vmin_b); curve_raw_dirty = true;
                                     }
                                     ui.label("VminB").on_hover_text("0x822");
                                 });
@@ -211,7 +227,7 @@ impl PowerPlayApp {
                                     let mut mv = read_u16(&self.raw_buffer, off) / 4;
                                     ui.horizontal(|ui| {
                                         if ui.add_sized([64.0, 19.0], egui::DragValue::new(&mut mv).range(0..=1600)).changed() {
-                                            write_u16(&mut self.raw_buffer, off, mv * 4);
+                                            write_u16(&mut self.raw_buffer, off, mv * 4); curve_raw_dirty = true;
                                         }
                                         ui.label(format!("{}", i + 1)).on_hover_text(format!("0x{:03X} (mV * 4)", off));
                                     });
@@ -257,7 +273,7 @@ impl PowerPlayApp {
                                         let mut v = read_f32(&self.raw_buffer, off);
                                         ui.horizontal(|ui| {
                                             if ui.add_sized([80.0, 19.0], egui::DragValue::new(&mut v).speed(0.001).fixed_decimals(6)).changed() {
-                                                write_f32(&mut self.raw_buffer, off, v);
+                                                write_f32(&mut self.raw_buffer, off, v); curve_raw_dirty = true;
                                             }
                                             ui.label(suffix).on_hover_text(format!("0x{:03X}", off));
                                         });
@@ -277,7 +293,7 @@ impl PowerPlayApp {
                                     (3, "PerPart piece-wise linear"),
                                 ] {
                                     if ui.radio_value(&mut mode, val, lbl).changed() {
-                                        self.raw_buffer[0x80F] = mode;
+                                        self.raw_buffer[0x80F] = mode; curve_raw_dirty = true;
                                     }
                                 }
                             });
@@ -285,7 +301,7 @@ impl PowerPlayApp {
                                 let mut src = self.raw_buffer[0x5E6];
                                 for (val, lbl) in [(0u8, "PLL"), (1, "DFLL")] {
                                     if ui.radio_value(&mut src, val, lbl).changed() {
-                                        self.raw_buffer[0x5E6] = src;
+                                        self.raw_buffer[0x5E6] = src; curve_raw_dirty = true;
                                     }
                                 }
                             });
@@ -293,6 +309,7 @@ impl PowerPlayApp {
                     });
                 });
 
+                if curve_raw_dirty { self.sync_raw_to_app_fields(); }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
