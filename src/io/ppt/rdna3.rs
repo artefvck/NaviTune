@@ -16,22 +16,7 @@ impl PowerPlayApp {
             self.selected_gpu = saved_gpu;
 
             let f = t3.od_feature_flags;
-            self.gpu_clock_limit = f[0] != 0;
-            self.gpu_clock_curve = f[1] != 0;
-            self.memory_clock_limit = f[2] != 0;
-            self.zero_rpm = f[3] != 0;
-            self.min_fan_speed = f[4] != 0;
-            self.fan_target_temp_limit = f[5] != 0;
-            self.operating_temp_limit = f[6] != 0;
-            self.fan_acoustic_rpm = f[7] != 0;
-            self.fan_curve = f[8] != 0;
-            self.power_limit_feat = f[9] != 0;
-            self.timing_tuning = f[10] != 0;
-            self.power_mode = f[11] != 0;
-            self.auto_undervolt_gpu = f[12] != 0;
-            self.auto_overclock_gpu = f[13] != 0;
-            self.auto_overclock_mem = f[14] != 0;
-            self.auto_fan_acoustic_limit = f[15] != 0;
+            self.load_od8_flags_16(&f);
 
             let mask = { t3.features_to_run };
             for (bit, feature) in self.smu_features.iter_mut().enumerate() {
@@ -109,13 +94,9 @@ impl PowerPlayApp {
         false
     }
     pub(super) fn try_sync_rdna3(&mut self) -> bool {
+        let od_flags = self.encode_od8_flags_16();
         if let Some(t3) = crate::pptable_rdna3::AtomSmcDpmInfoV4_12::from_bytes_mut(&mut self.raw_buffer) {
-            t3.od_feature_flags[0..16].copy_from_slice(&[
-                self.gpu_clock_limit as u8, self.gpu_clock_curve as u8, self.memory_clock_limit as u8, self.zero_rpm as u8,
-                self.min_fan_speed as u8, self.fan_target_temp_limit as u8, self.operating_temp_limit as u8, self.fan_acoustic_rpm as u8,
-                self.fan_curve as u8, self.power_limit_feat as u8, self.timing_tuning as u8, self.power_mode as u8,
-                self.auto_undervolt_gpu as u8, self.auto_overclock_gpu as u8, self.auto_overclock_mem as u8, self.auto_fan_acoustic_limit as u8,
-            ]);
+            t3.od_feature_flags[0..16].copy_from_slice(&od_flags);
             let mut mask = 0u64;
             for (bit, &en) in self.smu_features.iter().enumerate() {
                 if en { mask |= 1u64 << bit; }
