@@ -946,7 +946,7 @@ impl PptArch {
                         droop_vset_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, ulv_voltage_vmin_gfx),
                         gfxclk_source_off: 0x5E6,
                         droop_model_base: 0x5EA,
-                        dbtc_gb_bases: [0x772, 0x77E, 0x78A],
+                        dbtc_gb_bases: [0x736, 0x742, 0x75A],
                         aging_gb_bases: [0x796, 0x79E],
                         vc_btc_en_off: 0x80E,
                         dfll_model_off: 0x80F,
