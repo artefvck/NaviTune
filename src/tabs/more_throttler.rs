@@ -54,11 +54,7 @@ impl PowerPlayApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
-                let mask_off = match arch {
-                    PptArch::Rdna2 => Some(0x368usize),
-                    PptArch::Rdna3 => Some(0x384usize),
-                    _ => None,
-                };
+                let mask_off = match arch { PptArch::Rdna2 => Some(0x368usize), _ => None };
                 if let Some(off) = mask_off {
                     if off + 4 <= self.raw_buffer.len() {
                         let mut mask = u32::from_le_bytes([
@@ -87,12 +83,23 @@ impl PowerPlayApp {
                             self.sync_raw_to_app_fields();
                         }
                         ui.add_space(4.0);
-                        ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
+                        ui.horizontal(|ui| {
+                            ui.small(format!("ThrottlerPolicy @ 0x{:03X} = 0x{:08X}", off, mask));
+                            if !self.baseline_buffer.is_empty() && off + 4 <= self.baseline_buffer.len() {
+                                let base_mask = u32::from_le_bytes([
+                                    self.baseline_buffer[off], self.baseline_buffer[off + 1],
+                                    self.baseline_buffer[off + 2], self.baseline_buffer[off + 3],
+                                ]);
+                                if mask != base_mask && ui.small_button("Reset").clicked() {
+                                    self.raw_buffer[off..off + 4].copy_from_slice(&base_mask.to_le_bytes());
+                                    self.sync_raw_to_app_fields();
+                                }
+                            }
+                        });
                     }
                 } else {
-                    ui.weak("ThrottlerPolicy bitmask is RDNA 2 / RDNA 3 only.");
+                    ui.weak("ThrottlerPolicy bitmask is RDNA 2 only; edit TempLimit[0..8] below.");
                 }
-
                 ui.separator();
                 ui.strong("TempLimit (°C) — Synced with Curve & Safe Tune");
                 let mut temp_changed = false;
@@ -141,6 +148,9 @@ impl PowerPlayApp {
                             self.raw_buffer[off], self.raw_buffer[off + 1],
                             self.raw_buffer[off + 2], self.raw_buffer[off + 3],
                         ]);
+                        let vcn_pg_disabled = !self.smu_features[22];
+                        if vcn_pg_disabled { mask |= 1 << 13; } else { mask &= !(1 << 13); }
+
                         let mut changed = false;
                         ui.columns(2, |cols| {
                             for (bit, name) in DPM_OVERRIDE_LEFT {
@@ -154,16 +164,32 @@ impl PowerPlayApp {
                                 let mut en = (mask & (1 << bit)) != 0;
                                 if crate::ui_theme::green_checkbox(&mut cols[1], &mut en, name).changed() {
                                     if en { mask |= 1 << bit; } else { mask &= !(1 << bit); }
+                                    if bit == 13 { self.smu_features[22] = !en; }
                                     changed = true;
                                 }
                             }
                         });
                         if changed {
                             self.raw_buffer[off..off + 4].copy_from_slice(&mask.to_le_bytes());
+                            self.sync_fields_to_buffer();
                             self.sync_raw_to_app_fields();
                         }
                         ui.add_space(4.0);
-                        ui.small(format!("DebugOverrides @ 0x{:03X} = 0x{:08X}", off, mask));
+                        ui.horizontal(|ui| {
+                            ui.small(format!("DebugOverrides @ 0x{:03X} = 0x{:08X}", off, mask));
+                            if !self.baseline_buffer.is_empty() && off + 4 <= self.baseline_buffer.len() {
+                                let base_mask = u32::from_le_bytes([
+                                    self.baseline_buffer[off], self.baseline_buffer[off + 1],
+                                    self.baseline_buffer[off + 2], self.baseline_buffer[off + 3],
+                                ]);
+                                if mask != base_mask && ui.small_button("Reset").clicked() {
+                                    self.raw_buffer[off..off + 4].copy_from_slice(&base_mask.to_le_bytes());
+                                    self.smu_features[22] = (base_mask & (1 << 13)) == 0;
+                                    self.sync_fields_to_buffer();
+                                    self.sync_raw_to_app_fields();
+                                }
+                            }
+                        });
                     }
                 } else {
                     ui.weak("Debug DPM Overrides bitmask is RDNA 2 (SMU 11.0) only.");
