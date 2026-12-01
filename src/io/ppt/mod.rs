@@ -20,18 +20,28 @@ impl PowerPlayApp {
     }
 
     #[inline]
-    fn load_od8_flags_10(&mut self, f: &[u8]) {
-        if f.len() < 10 { return; }
-        self.gpu_clock_limit = f[0] != 0;
-        self.gpu_clock_curve = f[1] != 0;
-        self.memory_clock_limit = f[2] != 0;
-        self.zero_rpm = f[3] != 0;
-        self.min_fan_speed = f[4] != 0;
-        self.fan_target_temp_limit = f[5] != 0;
-        self.operating_temp_limit = f[6] != 0;
-        self.fan_acoustic_rpm = f[7] != 0;
-        self.fan_curve = f[8] != 0;
-        self.power_limit_feat = f[9] != 0;
+    pub(crate) fn load_od8_flags_16(&mut self, f: &[u8]) {
+        if f.len() < 16 { return; }
+        self.gpu_clock_limit = f[0] != 0; self.gpu_clock_curve = f[1] != 0;
+        self.memory_clock_limit = f[2] != 0; self.power_limit_feat = f[3] != 0;
+        self.fan_acoustic_rpm = f[4] != 0; self.min_fan_speed = f[5] != 0;
+        self.fan_target_temp_limit = f[6] != 0; self.operating_temp_limit = f[7] != 0;
+        self.timing_tuning = f[8] != 0; self.zero_rpm = f[9] != 0;
+        self.auto_undervolt_gpu = f[10] != 0; self.auto_overclock_gpu = f[11] != 0;
+        self.auto_overclock_mem = f[12] != 0; self.fan_curve = f[13] != 0;
+        self.auto_fan_acoustic_limit = f[14] != 0; self.power_mode = f[15] != 0;
+    }
+    pub(crate) fn encode_od8_flags_16(&self) -> [u8; 16] {
+        [
+            self.gpu_clock_limit as u8, self.gpu_clock_curve as u8,
+            self.memory_clock_limit as u8, self.power_limit_feat as u8,
+            self.fan_acoustic_rpm as u8, self.min_fan_speed as u8,
+            self.fan_target_temp_limit as u8, self.operating_temp_limit as u8,
+            self.timing_tuning as u8, self.zero_rpm as u8,
+            self.auto_undervolt_gpu as u8, self.auto_overclock_gpu as u8,
+            self.auto_overclock_mem as u8, self.fan_curve as u8,
+            self.auto_fan_acoustic_limit as u8, self.power_mode as u8,
+        ]
     }
 
 
@@ -294,14 +304,7 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
         };
 
         let f = t.od_feature_flags;
-        self.gpu_clock_limit = f[0] != 0; self.gpu_clock_curve = f[1] != 0;
-        self.memory_clock_limit = f[2] != 0; self.zero_rpm = f[3] != 0;
-        self.min_fan_speed = f[4] != 0; self.fan_target_temp_limit = f[5] != 0;
-        self.operating_temp_limit = f[6] != 0; self.fan_acoustic_rpm = f[7] != 0;
-        self.fan_curve = f[8] != 0; self.power_limit_feat = f[9] != 0;
-        self.timing_tuning = f[10] != 0; self.power_mode = f[11] != 0;
-        self.auto_undervolt_gpu = f[12] != 0; self.auto_overclock_gpu = f[13] != 0;
-        self.auto_overclock_mem = f[14] != 0; self.auto_fan_acoustic_limit = f[15] != 0;
+        self.load_od8_flags_16(&f);
 
         let mask = t.features_to_run;
         for (bit, feature) in self.smu_features.iter_mut().enumerate() {
@@ -414,16 +417,12 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
         if self.try_sync_polaris() { return; }
         if self.try_sync_vega10() { return; }
 
+        let od_flags = self.encode_od8_flags_16();
         let Some(t) = AtomSmcDpmInfoV4_9::from_bytes_mut(&mut self.raw_buffer) else {
             return;
         };
 
-        t.od_feature_flags = [
-            self.gpu_clock_limit as u8, self.gpu_clock_curve as u8, self.memory_clock_limit as u8, self.zero_rpm as u8,
-            self.min_fan_speed as u8, self.fan_target_temp_limit as u8, self.operating_temp_limit as u8, self.fan_acoustic_rpm as u8,
-            self.fan_curve as u8, self.power_limit_feat as u8, self.timing_tuning as u8, self.power_mode as u8,
-            self.auto_undervolt_gpu as u8, self.auto_overclock_gpu as u8, self.auto_overclock_mem as u8, self.auto_fan_acoustic_limit as u8,
-        ];
+        t.od_feature_flags = od_flags;
 
         let mut mask = 0u64;
         for (bit, &en) in self.smu_features.iter().enumerate() {
@@ -500,7 +499,8 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
         t.freq_pix = [self.freq_pixclk[0] as u16, self.freq_pixclk[1] as u16];
         t.freq_phy[1] = self.freq_phyclk[1] as u16;
         t.freq_dtb = [self.freq_dtbclk[0] as u16, self.freq_dtbclk[1] as u16];
-        t.freq_fclk = [self.freq_fclk[0] as u16, self.freq_fclk[1] as u16];
+        let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
+        t.freq_fclk = [self.freq_fclk[0] as u16, fclk_hi as u16];
         t.pcie_gen_speed = [self.pcie_gen_speed[0] as u8, self.pcie_gen_speed[1] as u8];
         t.pcie_lane_count = [self.pcie_lane_count[0] as u8, self.pcie_lane_count[1] as u8];
         t.lclk_freq = [self.lclk_mhz[0] as u16, self.lclk_mhz[1] as u16];
@@ -864,8 +864,8 @@ pub fn apply_tuning_cfg_to_app(app: &mut crate::PowerPlayApp, cfg_text: &str) ->
             "freq_pixclk" => if let Some(x) = p_i32(val) { app.freq_pixclk = x; applied += 1; },
             "freq_phyclk" => if let Some(x) = p_i32(val) { app.freq_phyclk = x; applied += 1; },
             "freq_dtbclk" => if let Some(x) = p_i32(val) { app.freq_dtbclk = x; applied += 1; },
-            "freq_fclk" => if let Some(x) = p_i32(val) { app.freq_fclk = x; applied += 1; },
-            "fclk_boost_freq" => if let Ok(n) = val.parse() { app.fclk_boost_freq = n; applied += 1; },
+            "freq_fclk" => if let Some(x) = p_i32(val) { app.freq_fclk = x; if app.fclk_boost_freq == 0 { app.fclk_boost_freq = x[1]; } applied += 1; },
+            "fclk_boost_freq" => if let Ok(n) = val.parse() { app.fclk_boost_freq = n; app.freq_fclk[1] = n; applied += 1; },
             "pcie_gen_speed" => if let Some(x) = p_i32(val) { app.pcie_gen_speed = x; applied += 1; },
             "pcie_lane_count" => if let Some(x) = p_i32(val) { app.pcie_lane_count = x; applied += 1; },
             "lclk_mhz" => if let Some(x) = p_i32(val) { app.lclk_mhz = x; applied += 1; },

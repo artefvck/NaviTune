@@ -28,23 +28,7 @@ impl PowerPlayApp {
             self.fan_pwm_min = r1p.fan_pwm_min as i32;
             self.fan_max_rpm = r1p.fan_max_rpm as i32;
             self.fan_target_temp = r1p.fan_target_temp as i32;
-            let f = r1p.od_feature_flags;
-            self.gpu_clock_limit = f[0] != 0;
-            self.gpu_clock_curve = f[1] != 0;
-            self.memory_clock_limit = f[2] != 0;
-            self.zero_rpm = f[3] != 0;
-            self.min_fan_speed = f[4] != 0;
-            self.fan_target_temp_limit = f[5] != 0;
-            self.operating_temp_limit = f[6] != 0;
-            self.fan_acoustic_rpm = f[7] != 0;
-            self.fan_curve = f[8] != 0;
-            self.power_limit_feat = f[9] != 0;
-            self.timing_tuning = f[10] != 0;
-            self.power_mode = f[11] != 0;
-            self.auto_undervolt_gpu = f[12] != 0;
-            self.auto_overclock_gpu = f[13] != 0;
-            self.auto_overclock_mem = f[14] != 0;
-            self.auto_fan_acoustic_limit = f[15] != 0;
+            self.load_od8_flags_16(&r1p.od_feature_flags);
 
             self.oc_gfx_clock = [r1p.od_settings_min[0] as i32, r1p.od_settings_max[0] as i32];
             self.oc_mem_clock = [r1p.od_settings_min[1] as i32, r1p.od_settings_max[1] as i32];
@@ -89,18 +73,7 @@ impl PowerPlayApp {
             let chip1 = t1.detect_chip(did);
 
             let f = { t1.od_feature_flags };
-            self.gpu_clock_limit = f[0] != 0;
-            self.gpu_clock_curve = f[1] != 0;
-            self.memory_clock_limit = f[2] != 0;
-            self.zero_rpm = f[3] != 0;
-            self.min_fan_speed = f[4] != 0;
-            self.fan_target_temp_limit = f[5] != 0;
-            self.operating_temp_limit = f[6] != 0;
-            self.fan_acoustic_rpm = f[7] != 0;
-            self.fan_curve = f[8] != 0;
-            self.power_limit_feat = f[9] != 0;
-            self.timing_tuning = f[10] != 0;
-            self.power_mode = f[11] != 0;
+            self.load_od8_flags_16(&f);
 
             let mask = { t1.features_to_run };
             for (bit, feature) in self.smu_features.iter_mut().enumerate() {
@@ -260,16 +233,7 @@ impl PowerPlayApp {
             r1p.od_mem_timing_ctrl = self.oc_mem_timing_ctrl.max(0) as u32;
             r1p.od_pwr_mode_ctrl = self.oc_power_mode_ctrl.max(0) as u32;
             r1p.od_zero_rpm_ctrl = self.oc_zero_rpm_ctrl.max(0) as u32;
-            r1p.od_feature_flags = [
-                u8::from(self.gpu_clock_limit), u8::from(self.gpu_clock_curve),
-                u8::from(self.memory_clock_limit), u8::from(self.zero_rpm),
-                u8::from(self.min_fan_speed), u8::from(self.fan_target_temp_limit),
-                u8::from(self.operating_temp_limit), u8::from(self.fan_acoustic_rpm),
-                u8::from(self.fan_curve), u8::from(self.power_limit_feat),
-                u8::from(self.timing_tuning), u8::from(self.power_mode),
-                u8::from(self.auto_undervolt_gpu), u8::from(self.auto_overclock_gpu),
-                u8::from(self.auto_overclock_mem), u8::from(self.auto_fan_acoustic_limit),
-            ];
+            r1p.od_feature_flags = self.encode_od8_flags_16();
             r1p.write_to_buf(&mut self.raw_buffer);
             return true;
         }
@@ -364,18 +328,7 @@ impl PowerPlayApp {
             }
             t1.features_to_run = mask;
 
-            t1.od_feature_flags[0] = u8::from(self.gpu_clock_limit);
-            t1.od_feature_flags[1] = u8::from(self.gpu_clock_curve);
-            t1.od_feature_flags[2] = u8::from(self.memory_clock_limit);
-            t1.od_feature_flags[3] = u8::from(self.zero_rpm);
-            t1.od_feature_flags[4] = u8::from(self.min_fan_speed);
-            t1.od_feature_flags[5] = u8::from(self.fan_target_temp_limit);
-            t1.od_feature_flags[6] = u8::from(self.operating_temp_limit);
-            t1.od_feature_flags[7] = u8::from(self.fan_acoustic_rpm);
-            t1.od_feature_flags[8] = u8::from(self.fan_curve);
-            t1.od_feature_flags[9] = u8::from(self.power_limit_feat);
-            t1.od_feature_flags[10] = u8::from(self.timing_tuning);
-            t1.od_feature_flags[11] = u8::from(self.power_mode);
+            t1.od_feature_flags = self.encode_od8_flags_16();
             }
             if orig_len == 1674 && u16::from_le_bytes([self.raw_buffer[5], self.raw_buffer[6]]) == 0x01E2 {
                 let dst = std::mem::offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac) - 0x00C;

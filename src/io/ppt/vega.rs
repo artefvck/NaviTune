@@ -20,7 +20,7 @@ impl PowerPlayApp {
             let chip_v = crate::pptable_vega::VegaChip::from_did_and_rev(did, frev);
 
             let f = { v20.od_feature_flags };
-            self.load_od8_flags_10(&f);
+            self.load_od8_flags_16(&f);
             let od_min = { v20.od_settings_min };
             let od_max = { v20.od_settings_max };
             self.load_od8_settings_5(&od_min, &od_max);
@@ -246,16 +246,7 @@ impl PowerPlayApp {
             for i in 0..7 { v20.temp_limit[i] = self.temp_limits[i].max(0) as u16; }
 
             v20.features_to_run = Self::build_smu_mask(&self.smu_features);
-            v20.od_feature_flags = [
-                self.gpu_clock_limit as u8, self.gpu_clock_curve as u8,
-                self.memory_clock_limit as u8, self.zero_rpm as u8,
-                self.min_fan_speed as u8, self.fan_target_temp_limit as u8,
-                self.operating_temp_limit as u8, self.fan_acoustic_rpm as u8,
-                self.fan_curve as u8, self.power_limit_feat as u8,
-                self.timing_tuning as u8, self.power_mode as u8,
-                self.auto_undervolt_gpu as u8, self.auto_overclock_gpu as u8,
-                self.auto_overclock_mem as u8, self.auto_fan_acoustic_limit as u8,
-            ];
+            v20.od_feature_flags = self.encode_od8_flags_16();
             v20_val.write_back_to_slice(&mut self.raw_buffer);
             if self.raw_buffer.len() == 1534 && self.raw_buffer.len() >= 0x53C {
                 let mask1534 = Self::build_smu_mask(&self.smu_features);
