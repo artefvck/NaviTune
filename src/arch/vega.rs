@@ -141,10 +141,11 @@ pub struct AtomVega10PowerPlayTable {
 
 const _: () = {
     assert!(size_of::<AtomVega10PowerPlayTable>() == 512);
+    assert!(offset_of!(AtomVega10PowerPlayTable, platform_caps) == 0x013);
     assert!(offset_of!(AtomVega10PowerPlayTable, max_od_engine_clock) == 0x017);
     assert!(offset_of!(AtomVega10PowerPlayTable, max_od_memory_clock) == 0x01B);
     assert!(offset_of!(AtomVega10PowerPlayTable, power_control_limit) == 0x01F);
-};
+    };
 
 impl AtomVega10PowerPlayTable {
     pub fn from_bytes(buf: &[u8]) -> Option<&Self> {
@@ -615,8 +616,8 @@ impl VegaParsedState {
         if frev == 0x08 && b.len() >= 0x4A {
             let mut st = Self {
                 power_limit_w: 150, tdc_gfx: 144, tdc_soc: 0,
-                oc_gfx_clock: [0, u32_at(0x017) / 100], oc_mem_clock: [0, u32_at(0x01B) / 100],
-                oc_power_limit: [-50, i16::from_le_bytes([b[0x01F], b[0x020]]) as i32],
+                oc_gfx_clock: [0, u32_at(0x015) / 100], oc_mem_clock: [0, u32_at(0x019) / 100],
+                oc_power_limit: [-50, i16::from_le_bytes([b[0x01D], b[0x01E]]) as i32],
                 volt_gfx: [800, 1000], volt_soc: [0, 0], freq_gfx: [852, 1200], freq_soc: [600, 1200],
                 freq_fclk: [0, 0], mem_dpm_freq: [[600, 1], [900, 1], [900, 1], [900, 1]],
                 mem_dpm_volt: [[900, 1200]; 4], fan_pwm_min: 20, fan_max_rpm: 3000,
@@ -643,10 +644,11 @@ impl VegaParsedState {
             let read_dep = |ptr_off: usize, lo: i32, hi: i32| -> Option<[i32; 2]> {
                 let off = u16_at(ptr_off) as usize;
                 if off == 0 || off + 2 > b.len() { return None; }
+                let stride = if b[off] == 0 { 9 } else { 13 };
                 let cnt = b[off + 1] as usize;
                 let mut vals = Vec::new();
                 for i in 0..cnt {
-                    let eo = off + 2 + i * 13;
+                    let eo = off + 2 + i * stride;
                     if eo + 4 <= b.len() {
                         let mhz = u32_at(eo) / 100;
                         if (lo..=hi).contains(&mhz) { vals.push(mhz); }
@@ -658,10 +660,11 @@ impl VegaParsedState {
             if let Some(s) = read_dep(0x038, 100, 1800) { st.freq_soc = s; }
             let uclk_off = u16_at(0x03C) as usize;
             if uclk_off > 0 && uclk_off + 2 <= b.len() {
+                let u_stride = if b[uclk_off] == 0 { 5 } else { 13 };
                 let cnt = b[uclk_off + 1] as usize;
                 let mut mclks = Vec::new();
                 for i in 0..cnt {
-                    let eo = uclk_off + 2 + i * 13;
+                    let eo = uclk_off + 2 + i * u_stride;
                     if eo + 4 <= b.len() {
                         let mhz = u32_at(eo) / 100;
                         if (100..=1600).contains(&mhz) { mclks.push(mhz); }
@@ -690,7 +693,7 @@ impl VegaParsedState {
                 if (40..=400).contains(&tdc_v) { st.tdc_gfx = tdc_v; }
                 if (50..=450).contains(&pwr_v) { st.power_limit_w = pwr_v; }
             }
-            let pcaps = u32_at(0x013) as u32;
+            let pcaps = u32_at(0x011) as u32;
             let odn_ac = (pcaps & (1 << 18)) != 0;
             st.caps = [
                 odn_ac || st.oc_gfx_clock[1] > 0, odn_ac || st.oc_mem_clock[1] > 0,
@@ -732,22 +735,22 @@ impl VegaParsedState {
         if frev == 0x08 && buf.len() >= 0x4A {
             let u16_at = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
             if self.caps != self.orig_caps {
-                let mut pcaps = u32::from_le_bytes([buf[0x013], buf[0x014], buf[0x015], buf[0x016]]);
+                let mut pcaps = u32::from_le_bytes([buf[0x011], buf[0x012], buf[0x013], buf[0x014]]);
                 if self.caps[0] || self.caps[1] || self.caps[2] { pcaps |= 1 << 18; } else { pcaps &= !(1 << 18); }
                 if self.caps[3] { pcaps |= 1 << 11; } else { pcaps &= !(1 << 11); }
                 if self.caps[4] { pcaps |= 1 << 12; } else { pcaps &= !(1 << 12); }
                 if self.caps[5] { pcaps |= 1 << 2; } else { pcaps &= !(1 << 2); }
                 if self.caps[6] { pcaps |= 1 << 14; } else { pcaps &= !(1 << 14); }
-                buf[0x013..0x017].copy_from_slice(&pcaps.to_le_bytes());
+                buf[0x011..0x015].copy_from_slice(&pcaps.to_le_bytes());
             }
             if self.oc_gfx_clock[1] != self.orig_oc_gfx {
-                buf[0x017..0x01B].copy_from_slice(&((self.oc_gfx_clock[1].max(0) * 100) as u32).to_le_bytes());
+                buf[0x015..0x019].copy_from_slice(&((self.oc_gfx_clock[1].max(0) * 100) as u32).to_le_bytes());
             }
             if self.oc_mem_clock[1] != self.orig_oc_mem {
-                buf[0x01B..0x01F].copy_from_slice(&((self.oc_mem_clock[1].max(0) * 100) as u32).to_le_bytes());
+                buf[0x019..0x01D].copy_from_slice(&((self.oc_mem_clock[1].max(0) * 100) as u32).to_le_bytes());
             }
             if self.oc_power_limit[1] != self.orig_oc_pwr {
-                buf[0x01F..0x021].copy_from_slice(&(self.oc_power_limit[1] as i16).to_le_bytes());
+                buf[0x01D..0x01F].copy_from_slice(&(self.oc_power_limit[1] as i16).to_le_bytes());
             }
             let pt_off = u16_at(buf, 0x042);
             if pt_off > 0 && pt_off + 0x59 <= buf.len() && buf[pt_off] >= 2 {

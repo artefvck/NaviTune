@@ -178,7 +178,7 @@ impl PowerPlayApp {
             }
             self.temp_limits.fill(0);
             if b.len() >= 0x17 {
-                let pcaps = u32::from_le_bytes([b[0x13], b[0x14], b[0x15], b[0x16]]);
+                let pcaps = u32::from_le_bytes([b[0x11], b[0x12], b[0x13], b[0x14]]);
                 for (bit, feat) in self.smu_features.iter_mut().enumerate().take(32) {
                     *feat = (pcaps & (1u32 << bit)) != 0;
                 }
@@ -284,7 +284,7 @@ impl PowerPlayApp {
                         pcaps |= 1u32 << bit;
                     }
                 }
-                self.raw_buffer[0x13..0x17].copy_from_slice(&pcaps.to_le_bytes());
+                self.raw_buffer[0x11..0x15].copy_from_slice(&pcaps.to_le_bytes());
             }
             crate::pptable_vega::AtomVega10PowerPlayTable::write_hard_limits_full(
                 &mut self.raw_buffer,
