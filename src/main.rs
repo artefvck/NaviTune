@@ -98,14 +98,48 @@ impl Tab {
         let range_diff = |start: usize, end: usize| -> bool {
             end <= r.len() && r[start..end] != b[start..end]
         };
+        use crate::ppt_arch::PptArch;
         match (arch, self) {
-            (crate::ppt_arch::PptArch::Rdna2, Self::Features) => range_diff(0x0C2, 0x0D2) || range_diff(0x326, 0x32E),
-            (crate::ppt_arch::PptArch::Rdna2, Self::OcLimits) => range_diff(0x0E2, 0x252),
-            (crate::ppt_arch::PptArch::Rdna2, Self::Power) => range_diff(0x32E, 0x356) || range_diff(0x380, 0x388) || range_diff(0x3A6, 0x3AE) || range_diff(0x66A, 0x67A),
-            (crate::ppt_arch::PptArch::Rdna2, Self::Frequency) => range_diff(0x52E, 0x5DE) || range_diff(0x6F6, 0x6FE),
-            (crate::ppt_arch::PptArch::Rdna2, Self::Curve) => range_diff(0x356, 0x368) || range_diff(0x3B2, 0x3C2) || range_diff(0x74E, 0x772) || range_diff(0x7AA, 0x7D6),
-            (crate::ppt_arch::PptArch::Rdna2, Self::Fan) => range_diff(0x6FE, 0x727),
-            (crate::ppt_arch::PptArch::Rdna2, Self::More) => range_diff(0x38E, 0x392) || range_diff(0x5E6, 0x626) || range_diff(0x736, 0x74E) || range_diff(0x75A, 0x766) || range_diff(0x772, 0x782) || range_diff(0x80E, 0x82A),
+            // RDNA 2 (V4_9)
+            (PptArch::Rdna2, Self::Features) => range_diff(0x0C2, 0x0D2) || range_diff(0x326, 0x32E),
+            (PptArch::Rdna2, Self::OcLimits) => range_diff(0x0E2, 0x252),
+            (PptArch::Rdna2, Self::Power) => range_diff(0x32E, 0x356) || range_diff(0x380, 0x388) || range_diff(0x3A6, 0x3AE) || range_diff(0x66A, 0x67A),
+            (PptArch::Rdna2, Self::Frequency) => range_diff(0x52E, 0x5DE) || range_diff(0x6F6, 0x6FE),
+            (PptArch::Rdna2, Self::Curve) => range_diff(0x356, 0x368) || range_diff(0x3B2, 0x3C2) || range_diff(0x74E, 0x772) || range_diff(0x7AA, 0x7D6),
+            (PptArch::Rdna2, Self::Fan) => range_diff(0x6FE, 0x727),
+            (PptArch::Rdna2, Self::More) => range_diff(0x38E, 0x392) || range_diff(0x5E6, 0x626) || range_diff(0x736, 0x74E) || range_diff(0x75A, 0x766) || range_diff(0x772, 0x782) || range_diff(0x80E, 0x82A),
+
+            // RDNA 3 (V4_12)
+            (PptArch::Rdna3, Self::Features) => range_diff(0x0DF, 0x0F3) || range_diff(0x344, 0x34C),
+            (PptArch::Rdna3, Self::OcLimits) => range_diff(0x0FF, 0x227),
+            (PptArch::Rdna3, Self::Power) => range_diff(0x350, 0x354) || range_diff(0x366, 0x36C) || range_diff(0x3B4, 0x3BC) || range_diff(0x7D4, 0x7E4),
+            (PptArch::Rdna3, Self::Frequency) => range_diff(0x5EC, 0x698) || range_diff(0x810, 0x81C),
+            (PptArch::Rdna3, Self::Curve) => range_diff(0x372, 0x384),
+            (PptArch::Rdna3, Self::Fan) => range_diff(0x81E, 0x888),
+            (PptArch::Rdna3, Self::More) => range_diff(0x3A4, 0x3A8) || range_diff(0x3C4, 0x3C8),
+
+            // RDNA 1 (V4_5 1924B & Compact 1674B)
+            (PptArch::Rdna1, Self::Features) => range_diff(0x09B, 0x0AB) || range_diff(0x0AF, 0x0B7) || range_diff(0x0C2, 0x0D2) || range_diff(0x1E6, 0x1EE),
+            (PptArch::Rdna1, Self::OcLimits) => range_diff(0x02F, 0x097) || range_diff(0x0E2, 0x19E),
+            (PptArch::Rdna1, Self::Power) => range_diff(0x0B7, 0x0FB) || range_diff(0x1EE, 0x216) || range_diff(0x24A, 0x252) || range_diff(0x422, 0x432),
+            (PptArch::Rdna1, Self::Frequency) => range_diff(0x0FF, 0x1A7) || range_diff(0x32E, 0x39A),
+            (PptArch::Rdna1, Self::Curve) => range_diff(0x66B, 0x679) || range_diff(0x216, 0x228) || range_diff(0x262, 0x26E),
+            (PptArch::Rdna1, Self::Fan) => range_diff(0x679, 0x698) || range_diff(0x45E, 0x486),
+            (PptArch::Rdna1, Self::More) => range_diff(0x232, 0x236) || range_diff(0x246, 0x24A),
+
+            // Vega 20 (rev 0x0B)
+            (PptArch::Vega20, Self::Features) => range_diff(0x09B, 0x0AB) || range_diff(0x115, 0x11D),
+            (PptArch::Vega20, Self::OcLimits) => range_diff(0x055, 0x0FD),
+            (PptArch::Vega20, Self::Power) => range_diff(0x016, 0x01C) || range_diff(0x11D, 0x165),
+            (PptArch::Vega20, Self::Frequency) => range_diff(0x165, 0x1FD) || range_diff(0x33A, 0x3CE),
+            (PptArch::Vega20, Self::Curve) => range_diff(0x655, 0x663),
+            (PptArch::Vega20, Self::Fan) => range_diff(0x536, 0x53C) || range_diff(0x663, 0x688),
+
+            // Vega 10 (rev 0x08) & Polaris (rev 0x07)
+            (PptArch::Vega10 | PptArch::Polaris, Self::Features) => range_diff(0x013, 0x017),
+            (PptArch::Vega10 | PptArch::Polaris, Self::OcLimits) => range_diff(0x017, 0x021),
+            (PptArch::Vega10 | PptArch::Polaris, Self::Power | Self::Frequency | Self::Curve | Self::Fan) => range_diff(0x04A, r.len()),
+
             (_, Self::Calc | Self::Classic) => app.static_off_a.iter().chain(&app.static_off_b).chain(&app.static_off_c).any(|v| v.abs() > 1e-7),
             _ => false,
         }
@@ -214,6 +248,24 @@ impl eframe::App for PowerPlayApp {
         });
         self.handle_pending_file_dialogs(ctx);
         self.render_error_modal(ctx);
+
+        if !ctx.wants_keyboard_input() {
+            let (cmd_k, cmd_o, cmd_s, cmd_d) = ctx.input(|i| (
+                i.modifiers.command && i.key_pressed(egui::Key::K),
+                i.modifiers.command && i.key_pressed(egui::Key::O),
+                i.modifiers.command && i.key_pressed(egui::Key::S),
+                i.modifiers.command && i.key_pressed(egui::Key::D),
+            ));
+            if cmd_k {
+                ctx.data_mut(|d| {
+                    d.insert_temp(egui::Id::new("macos_sidebar_enabled"), true);
+                    d.insert_temp(egui::Id::new("macos_focus_search"), true);
+                });
+            }
+            if cmd_o { self.load_ppt_file(); }
+            if cmd_s && !self.raw_buffer.is_empty() { self.save_ppt_file(); }
+            if cmd_d && !self.raw_buffer.is_empty() { self.show_save_diff_modal = true; }
+        }
         if ctx.data_mut(|d| {
             let dirty = d.get_temp::<bool>(egui::Id::new("ppt_dirty")).unwrap_or(false);
             if dirty { d.insert_temp(egui::Id::new("ppt_dirty"), false); }
@@ -391,11 +443,18 @@ impl eframe::App for PowerPlayApp {
                     let mut query = ctx.data(|d| d.get_temp::<String>(q_id).unwrap_or_default());
                     let had_query = !query.is_empty();
                     ui.horizontal(|ui| {
-                        ui.add(
+                        let te_resp = ui.add(
                             egui::TextEdit::singleline(&mut query)
-                                .hint_text("Search settings...")
+                                .hint_text("Search settings... (⌘K)")
                                 .desired_width((ui.available_width() - if had_query { 26.0 } else { 4.0 }).max(110.0)),
                         );
+                        if ctx.data_mut(|d| {
+                            let f = d.get_temp::<bool>(egui::Id::new("macos_focus_search")).unwrap_or(false);
+                            if f { d.insert_temp(egui::Id::new("macos_focus_search"), false); }
+                            f
+                        }) {
+                            te_resp.request_focus();
+                        }
                         if !query.is_empty() && ui.small_button("✕").clicked() {
                             query.clear();
                         }
