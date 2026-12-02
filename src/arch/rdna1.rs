@@ -131,6 +131,18 @@ const _: () = {
     assert!(offset_of!(AtomSmcDpmInfoV4_5, freq_table_uclk) == 0x14F);
     assert!(offset_of!(AtomSmcDpmInfoV4_5, temp_limit) == 0x66B);
     assert!(offset_of!(AtomSmcDpmInfoV4_5, fan_pwm_min) == 0x68B);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, od_feature_flags) == 0x09B);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, features_to_run) == 0x0AF);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, socket_power_limit_ac_tau) == 0x0BF);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, tdc_limit_soc) == 0x0D9);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, load_line_slope_gfx) == 0x0E3);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, ulv_voltage_offset_soc) == 0x0E7);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, min_voltage_ulv_gfx) == 0x0EF);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, freq_table_socclk) == 0x13F);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, freq_table_fclk) == 0x197);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, fan_stop_temp) == 0x679);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, fan_target_temperature) == 0x693);
+    assert!(offset_of!(AtomSmcDpmInfoV4_5, fan_target_gfxclk) == 0x695);
     assert!(offset_of!(AtomSmcDpmInfoV4_5, fan_zero_rpm_enable) == 0x697);
 };
 
@@ -162,6 +174,7 @@ pub struct Rdna1ParsedState {
     pub power_limit_w: u16,
     pub tdc_soc: u16,
     pub tdc_gfx: u16,
+    pub throttler_policy: u32,
     pub ulv_vmin_gfx: u16,
     pub ulv_vmin_soc: u16,
     pub min_volt_gfx: u16,
@@ -219,6 +232,7 @@ impl Rdna1ParsedState {
             power_limit_w: u16_at(inn, 0x00C),
             tdc_soc: u16_at(inn, 0x02C),
             tdc_gfx: u16_at(inn, 0x030),
+            throttler_policy: u32_at(inn, 0x050),
             ulv_vmin_gfx: u16_at(inn, 0x064),
             ulv_vmin_soc: u16_at(inn, 0x066),
             min_volt_gfx: u16_at(inn, 0x068),
@@ -285,6 +299,7 @@ impl Rdna1ParsedState {
         put_u16(inn, 0x00C, self.power_limit_w);
         put_u16(inn, 0x02C, self.tdc_soc);
         put_u16(inn, 0x030, self.tdc_gfx);
+        put_u32(inn, 0x050, self.throttler_policy);
         put_u16(inn, 0x064, self.ulv_vmin_gfx);
         put_u16(inn, 0x066, self.ulv_vmin_soc);
         put_u16(inn, 0x068, self.min_volt_gfx);
