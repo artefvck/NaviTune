@@ -33,7 +33,13 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_app_id("navitune")
+        viewport: {
+            let mut vp = egui::ViewportBuilder::default().with_app_id("navitune");
+            if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) {
+                vp = vp.with_icon(std::sync::Arc::new(icon));
+            }
+            vp
+        }
             .with_inner_size(crate::ui_theme::load_saved_window_size())
             .with_min_inner_size([580.0, 500.0])
             .with_resizable(true)

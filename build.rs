@@ -4,6 +4,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=assets/navitune.manifest");
     println!("cargo:rerun-if-changed=assets/navitune.rc");
+    println!("cargo:rerun-if-changed=assets/navitune.ico");
 
     // Only embed the UAC requireAdministrator manifest on release builds so `cargo test`
     // and `cargo clippy --all-targets -- -D warnings` run cleanly in non-elevated shells.
