@@ -71,18 +71,21 @@ pub fn draw_card<R>(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&m
         d.insert_temp(egui::Id::new("cur_col_units"), (String::new(), String::new()));
         d.insert_temp(egui::Id::new("cur_box_idx"), 0usize);
     });
-    crate::ui_theme::card_frame(ui).show(ui, |ui| {
-        ui.set_width(inner_w);
-        ui.set_max_width(inner_w);
-        ui.spacing_mut().item_spacing.y = 5.0;
-        ui.colored_label(
-            crate::ui_theme::card_title_color(ui),
-            egui::RichText::new(title).size(13.5).strong(),
-        );
-        ui.add_space(3.0);
-        add_contents(ui);
-    });
-    ui.add_space(8.0);
+    crate::ui_theme::card_frame(ui)
+        .rounding(egui::Rounding::same(10.0))
+        .inner_margin(egui::Margin::symmetric(14.0, 11.0))
+        .show(ui, |ui| {
+            ui.set_width(inner_w);
+            ui.set_max_width(inner_w);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.colored_label(
+                crate::ui_theme::card_title_color(ui),
+                egui::RichText::new(title).size(13.5).strong(),
+            );
+            ui.add_space(4.0);
+            add_contents(ui);
+        });
+    ui.add_space(10.0);
 }
 
 pub fn label_with_var(ui: &mut egui::Ui, label: &str, var_tag: &str) {

@@ -72,6 +72,59 @@ enum Tab {
     Log,
 }
 
+impl Tab {
+    fn sidebar_label(self) -> &'static str {
+        match self {
+            Self::Features => "Features",
+            Self::OcLimits => "OC Limits",
+            Self::Power => "Power & Rails",
+            Self::Frequency => "Clocks & PCIe",
+            Self::Curve => "V/F & Thermal",
+            Self::Fan => "Cooling & Fan",
+            Self::Calc => "SMU Calculator",
+            Self::Classic => "Classic WattMan",
+            Self::More => "More & Advance",
+            Self::Log => "Diagnostics & Log",
+        }
+    }
+
+    fn page_header(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Features => ("OverDrive & SMU Features", "Enable or mask firmware feature bits (FeaturesToRun / PlatformCaps) and OverDrive 8 capabilities."),
+            Self::OcLimits => ("OverDrive Slider Limits", "Configure driver OverDrive min/max bounds for GFX clock, memory clock, power %, and fan RPM."),
+            Self::Power => ("Power, TDC & Voltage Rails", "Tune socket power limits (PPT), thermal design current (TDC), core voltage bounds, ULV, and memory rails."),
+            Self::Frequency => ("Clocks, UCLK DPM & PCIe", "Set GFX, SoC, FCLK, multimedia clock ranges, memory UCLK DPM states, and PCIe link speed/lanes."),
+            Self::Curve => ("V/F Curve & Thermal Limits", "Shape static quadratic V/F curves, AVFS voltage offsets, DCBTC tolerances, and thermal throttle ceilings."),
+            Self::Fan => ("Cooling & 5-Point Fan Curve", "Configure Zero RPM thresholds, PWM/RPM ceilings, acoustic targets, and interactive 5-point fan curves."),
+            Self::Calc => ("Universal SMU Envelope Calculator", "Simulate AVFS quadratic V(f), DCBTC droop failsafe risk, Infinity Fabric ratio, and PPT0 power headroom."),
+            Self::Classic => ("Classic Adrenalin WattMan", "Edit 3-point (Min / Mid / Max) V/F curves solved directly into SMU quadratic coefficients with coupled fan scaling."),
+            Self::More => ("MorePowerTool, Safe Tune & Cross-OS", "Access advanced MPT power/throttler/DFLL modals, Safe Tune presets, and macOS / Windows / Linux deployment."),
+            Self::Log => ("Diagnostics, Offset Map & Parity Audit", "Inspect VBIOS headers, $PSP directories, byte-level hex offsets, and live UI-to-struct parity."),
+        }
+    }
+
+    fn matches_query(self, q: &str) -> bool {
+        if q.is_empty() { return true; }
+        let (title, sub) = self.page_header();
+        let kw = match self {
+            Self::Features => "features smu bitmask overdrive vcn_pg baco gfxoff",
+            Self::OcLimits => "oc limits slider ceiling max min",
+            Self::Power => "power watt ppt tdc ampere voltage mv vddci mvdd ulv",
+            Self::Frequency => "frequency mhz gfx soc fclk uclk memory dpm pcie gen lanes lclk",
+            Self::Curve => "curve avfs vid thermal temp hotspot edge dcbtc",
+            Self::Fan => "fan cooling rpm pwm zero rpm acoustic hysteresis",
+            Self::Calc => "calc simulator droop 500mhz headroom",
+            Self::Classic => "classic wattman 3 point lagrange",
+            Self::More => "more mpt throttler debug overrides safe tune preset advance macos windows linux rom plist kext reg sysfs",
+            Self::Log => "log audit offset map struct vbios psp checksum",
+        };
+        self.sidebar_label().to_ascii_lowercase().contains(q)
+            || title.to_ascii_lowercase().contains(q)
+            || sub.to_ascii_lowercase().contains(q)
+            || kw.contains(q)
+    }
+}
+
 #[derive(PartialEq, Clone, Copy)]
 pub enum AdvanceOsTab {
     MacOS,
@@ -213,6 +266,123 @@ impl eframe::App for PowerPlayApp {
             });
 
         self.draw_save_diff_modal(ctx);
+        let sidebar_id = egui::Id::new("macos_sidebar_enabled");
+        let use_sidebar = ctx.data(|d| d.get_temp::<bool>(sidebar_id).unwrap_or(true));
+        let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
+        if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && self.active_tab == Tab::Curve {
+            self.active_tab = Tab::Features;
+        }
+
+        if use_sidebar {
+            egui::SidePanel::left("macos_settings_sidebar")
+                .resizable(true)
+                .default_width(218.0)
+                .width_range(185.0..=280.0)
+                .show(ctx, |ui| {
+                    ui.add_space(6.0);
+                    crate::ui_theme::card_frame(ui)
+                        .rounding(egui::Rounding::same(10.0))
+                        .inner_margin(egui::Margin::symmetric(10.0, 9.0))
+                        .show(ui, |ui| {
+                            ui.set_width((ui.available_width() - 4.0).max(140.0));
+                            let chip_title = if self.raw_buffer.is_empty() {
+                                "No Table Loaded".to_string()
+                            } else if cur_arch == crate::ppt_arch::PptArch::Rdna2 {
+                                crate::pptable_rdna2::AtomSmcDpmInfoV4_9::from_bytes(&self.raw_buffer)
+                                    .map(|t2| t2.detect_chip(&self.raw_buffer).display_name().to_string())
+                                    .unwrap_or_else(|| cur_arch.label().to_string())
+                            } else {
+                                format!("{} ({})", cur_arch.label(), cur_arch.smu_generation())
+                            };
+                            ui.label(egui::RichText::new(chip_title).size(12.5).strong());
+                            if !self.raw_buffer.is_empty() {
+                                let mod_cnt = self.modified_byte_count();
+                                ui.horizontal(|ui| {
+                                    ui.small(format!("{} B", self.raw_buffer.len()));
+                                    ui.small("·");
+                                    if mod_cnt > 0 {
+                                        ui.colored_label(
+                                            egui::Color32::from_rgb(245, 95, 115),
+                                            egui::RichText::new(format!("● {} B edited", mod_cnt)).small().strong(),
+                                        );
+                                    } else {
+                                        ui.colored_label(
+                                            egui::Color32::from_rgb(80, 210, 120),
+                                            egui::RichText::new("✔ Stock").small(),
+                                        );
+                                    }
+                                });
+                            } else {
+                                ui.small("Load .rom / .mpt / .bin");
+                            }
+                        });
+
+                    ui.add_space(6.0);
+                    let q_id = egui::Id::new("macos_sidebar_search");
+                    let mut query = ctx.data(|d| d.get_temp::<String>(q_id).unwrap_or_default());
+                    let had_query = !query.is_empty();
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut query)
+                                .hint_text("Search settings...")
+                                .desired_width((ui.available_width() - if had_query { 26.0 } else { 4.0 }).max(110.0)),
+                        );
+                        if !query.is_empty() && ui.small_button("✕").clicked() {
+                            query.clear();
+                        }
+                    });
+                    ctx.data_mut(|d| d.insert_temp(q_id, query.clone()));
+                    ui.add_space(6.0);
+
+                    let q_low = query.trim().to_ascii_lowercase();
+                    let accent = ctx.style().visuals.selection.bg_fill;
+                    egui::ScrollArea::vertical().id_salt("macos_sidebar_scroll").show(ui, |ui| {
+                        let groups: [(&str, &[Tab]); 3] = [
+                            ("TUNING", &[Tab::Features, Tab::OcLimits, Tab::Power, Tab::Frequency, Tab::Curve, Tab::Fan]),
+                            ("SIMULATION", &[Tab::Calc, Tab::Classic]),
+                            ("TOOLS & SYSTEM", &[Tab::More, Tab::Log]),
+                        ];
+                        for (cat, tabs) in groups {
+                            let visible_tabs: Vec<Tab> = tabs.iter().copied().filter(|&tb| {
+                                if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && tb == Tab::Curve {
+                                    return false;
+                                }
+                                tb.matches_query(&q_low)
+                            }).collect();
+                            if visible_tabs.is_empty() { continue; }
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(cat)
+                                    .size(10.5)
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(142, 152, 170)),
+                            );
+                            ui.add_space(2.0);
+                            for tb in visible_tabs {
+                                let selected = self.active_tab == tb;
+                                let row_w = (ui.available_width() - 4.0).max(120.0);
+                                let fill = if selected { accent } else { egui::Color32::TRANSPARENT };
+                                let txt_col = if selected {
+                                    egui::Color32::WHITE
+                                } else {
+                                    ui.style().visuals.text_color()
+                                };
+                                let btn = egui::Button::new(
+                                    egui::RichText::new(tb.sidebar_label()).size(12.8).color(txt_col).strong(),
+                                )
+                                .fill(fill)
+                                .rounding(egui::Rounding::same(7.0))
+                                .min_size(egui::vec2(row_w, 26.0));
+                                if ui.add(btn).clicked() {
+                                    self.active_tab = tb;
+                                }
+                            }
+                            ui.add_space(4.0);
+                        }
+                    });
+                });
+        }
+
         egui::CentralPanel::default().show(ctx, |ui| {
             crate::ui_theme::card_frame(ui).inner_margin(6.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -230,7 +400,7 @@ impl eframe::App for PowerPlayApp {
                 let current_text = self.gpus.get(self.selected_gpu).cloned().unwrap_or_else(|| "Select GPU Path...".into());
                 let mut picked_gpu: Option<usize> = None;
                 egui::ComboBox::from_id_salt("gpu_selector")
-                    .width((ui.available_width() - 92.0).max(140.0))
+                    .width((ui.available_width() - 154.0).max(120.0))
                     .selected_text(current_text)
                     .show_ui(ui, |ui| {
                         for (i, gpu) in self.gpus.iter().enumerate() {
@@ -244,9 +414,14 @@ impl eframe::App for PowerPlayApp {
                 }
                 let id_open = egui::Id::new("tahoe_theme_open");
                 let mut theme_open = ctx.data(|d| d.get_temp::<bool>(id_open).unwrap_or(false));
-                if ui.add_sized([76.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
+                if ui.add_sized([68.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
                     theme_open = !theme_open;
                     ctx.data_mut(|d| d.insert_temp(id_open, theme_open));
+                }
+                let mut sb_on = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
+                if ui.add_sized([66.0, 22.0], egui::Button::new("Sidebar").selected(sb_on)).on_hover_text("Toggle macOS System Settings Sidebar vs Classic Top Tabs").clicked() {
+                    sb_on = !sb_on;
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_sidebar_enabled"), sb_on));
                 }
                 });
                 ui.add_space(4.0);
@@ -351,31 +526,33 @@ impl eframe::App for PowerPlayApp {
                 }
             });
             ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                for (tab, label) in [
-                    (Tab::Features, "Features"),
-                    (Tab::OcLimits, "OC Limits"),
-                    (Tab::Power, "Power"),
-                    (Tab::Frequency, "Frequency"),
-                    (Tab::Curve, "Curve"),
-                    (Tab::Fan, "Fan"),
-                    (Tab::Calc, "Calc"),
-                    (Tab::Classic, "Classic"),
-                    (Tab::More, "More"),
-                    (Tab::Log, "Log"),
-                ] {
-                    let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
-                    if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) {
-                        if self.active_tab == Tab::Curve {
-                            self.active_tab = Tab::Features;
-                        }
-                        if tab == Tab::Curve {
+            let sb_active = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
+            if sb_active {
+                let (pg_title, pg_sub) = self.active_tab.page_header();
+                ui.label(egui::RichText::new(pg_title).size(17.5).strong());
+                ui.label(egui::RichText::new(pg_sub).size(11.8).weak());
+            } else {
+                ui.horizontal_wrapped(|ui| {
+                    for (tab, label) in [
+                        (Tab::Features, "Features"),
+                        (Tab::OcLimits, "OC Limits"),
+                        (Tab::Power, "Power"),
+                        (Tab::Frequency, "Frequency"),
+                        (Tab::Curve, "Curve"),
+                        (Tab::Fan, "Fan"),
+                        (Tab::Calc, "Calc"),
+                        (Tab::Classic, "Classic"),
+                        (Tab::More, "More"),
+                        (Tab::Log, "Log"),
+                    ] {
+                        let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
+                        if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && tab == Tab::Curve {
                             continue;
                         }
+                        ui.selectable_value(&mut self.active_tab, tab, label);
                     }
-                    ui.selectable_value(&mut self.active_tab, tab, label);
-                }
-            });
+                });
+            }
             ui.separator();
 
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
