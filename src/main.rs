@@ -523,13 +523,21 @@ impl eframe::App for PowerPlayApp {
 
                         ui.add_space(6.0);
                         ui.separator();
-                        ui.label(
-                            egui::RichText::new("APPEARANCE")
-                                .size(10.5)
-                                .strong()
-                                .color(egui::Color32::from_rgb(142, 152, 170)),
-                        );
-                        ui.add_space(3.0);
+                        let sb_theme_id = egui::Id::new("tahoe_theme_open");
+                        let mut sb_theme_open = ctx.data(|d| d.get_temp::<bool>(sb_theme_id).unwrap_or(false));
+                        let row_w = (ui.available_width() - 4.0).max(120.0);
+                        let lbl = if sb_theme_open { "🎨  Theme  ▴" } else { "🎨  Theme  ▾" };
+                        if ui.add(
+                            egui::Button::new(egui::RichText::new(lbl).size(12.5).strong())
+                                .selected(sb_theme_open)
+                                .rounding(egui::Rounding::same(7.0))
+                                .min_size(egui::vec2(row_w, 26.0)),
+                        ).clicked() {
+                            sb_theme_open = !sb_theme_open;
+                            ctx.data_mut(|d| d.insert_temp(sb_theme_id, sb_theme_open));
+                        }
+                        if sb_theme_open {
+                        ui.add_space(4.0);
 
                         let id_a = egui::Id::new("tahoe_glass_alpha");
                         let id_acc = egui::Id::new("tahoe_accent_color");
@@ -579,6 +587,7 @@ impl eframe::App for PowerPlayApp {
 
                         if changed {
                             crate::ui_theme::apply_full_theme(ctx, alpha, accent_c, base, text, check, low_gpu);
+                        }
                         }
                     });
                 });
