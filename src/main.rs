@@ -73,6 +73,44 @@ enum Tab {
 }
 
 impl Tab {
+    fn icon_badge(self) -> (&'static str, egui::Color32) {
+        match self {
+            Self::Features => ("⚙", egui::Color32::from_rgb(10, 132, 255)),
+            Self::OcLimits => ("🚀", egui::Color32::from_rgb(255, 69, 58)),
+            Self::Power => ("⚡", egui::Color32::from_rgb(255, 159, 10)),
+            Self::Frequency => ("⏱", egui::Color32::from_rgb(94, 92, 230)),
+            Self::Curve => ("📈", egui::Color32::from_rgb(191, 90, 242)),
+            Self::Fan => ("❄", egui::Color32::from_rgb(50, 173, 230)),
+            Self::Calc => ("🧮", egui::Color32::from_rgb(48, 209, 88)),
+            Self::Classic => ("🎛", egui::Color32::from_rgb(255, 55, 95)),
+            Self::More => ("🛠", egui::Color32::from_rgb(120, 128, 142)),
+            Self::Log => ("🔍", egui::Color32::from_rgb(40, 180, 165)),
+        }
+    }
+
+    fn is_dirty(self, app: &PowerPlayApp) -> bool {
+        if app.raw_buffer.is_empty() || app.baseline_buffer.len() != app.raw_buffer.len() {
+            return false;
+        }
+        let b = &app.baseline_buffer;
+        let r = &app.raw_buffer;
+        let arch = crate::ppt_arch::PptArch::detect(r);
+        let range_diff = |start: usize, end: usize| -> bool {
+            end <= r.len() && r[start..end] != b[start..end]
+        };
+        match (arch, self) {
+            (crate::ppt_arch::PptArch::Rdna2, Self::Features) => range_diff(0x0C2, 0x0D2) || range_diff(0x326, 0x32E),
+            (crate::ppt_arch::PptArch::Rdna2, Self::OcLimits) => range_diff(0x0E2, 0x252),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Power) => range_diff(0x32E, 0x356) || range_diff(0x380, 0x388) || range_diff(0x3A6, 0x3AE) || range_diff(0x66A, 0x67A),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Frequency) => range_diff(0x52E, 0x5DE) || range_diff(0x6F6, 0x6FE),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Curve) => range_diff(0x356, 0x368) || range_diff(0x3B2, 0x3C2) || range_diff(0x74E, 0x772) || range_diff(0x7AA, 0x7D6),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Fan) => range_diff(0x6FE, 0x727),
+            (crate::ppt_arch::PptArch::Rdna2, Self::More) => range_diff(0x38E, 0x392) || range_diff(0x5E6, 0x626) || range_diff(0x736, 0x74E) || range_diff(0x75A, 0x766) || range_diff(0x772, 0x782) || range_diff(0x80E, 0x82A),
+            (_, Self::Calc | Self::Classic) => app.static_off_a.iter().chain(&app.static_off_b).chain(&app.static_off_c).any(|v| v.abs() > 1e-7),
+            _ => false,
+        }
+    }
+
     fn sidebar_label(self) -> &'static str {
         match self {
             Self::Features => "Features",
@@ -360,6 +398,8 @@ impl eframe::App for PowerPlayApp {
                             ui.add_space(2.0);
                             for tb in visible_tabs {
                                 let selected = self.active_tab == tb;
+                                let dirty = tb.is_dirty(self);
+                                let (icon_glyph, badge_col) = tb.icon_badge();
                                 let row_w = (ui.available_width() - 4.0).max(120.0);
                                 let fill = if selected { accent } else { egui::Color32::TRANSPARENT };
                                 let txt_col = if selected {
@@ -367,13 +407,48 @@ impl eframe::App for PowerPlayApp {
                                 } else {
                                     ui.style().visuals.text_color()
                                 };
-                                let btn = egui::Button::new(
-                                    egui::RichText::new(tb.sidebar_label()).size(12.8).color(txt_col).strong(),
-                                )
-                                .fill(fill)
-                                .rounding(egui::Rounding::same(7.0))
-                                .min_size(egui::vec2(row_w, 26.0));
-                                if ui.add(btn).clicked() {
+                                let (rect, resp) = ui.allocate_exact_size(egui::vec2(row_w, 27.0), egui::Sense::click());
+                                if resp.hovered() && !selected {
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        egui::Rounding::same(7.0),
+                                        egui::Color32::from_rgba_unmultiplied(150, 160, 180, 32),
+                                    );
+                                } else if selected {
+                                    ui.painter().rect_filled(rect, egui::Rounding::same(7.0), fill);
+                                }
+                                let badge_rect = egui::Rect::from_min_size(
+                                    egui::pos2(rect.min.x + 6.0, rect.center().y - 9.0),
+                                    egui::vec2(18.0, 18.0),
+                                );
+                                ui.painter().rect_filled(badge_rect, egui::Rounding::same(4.5), badge_col);
+                                ui.painter().text(
+                                    badge_rect.center(),
+                                    egui::Align2::CENTER_CENTER,
+                                    icon_glyph,
+                                    egui::FontId::proportional(11.0),
+                                    egui::Color32::WHITE,
+                                );
+                                ui.painter().text(
+                                    egui::pos2(badge_rect.max.x + 8.0, rect.center().y),
+                                    egui::Align2::LEFT_CENTER,
+                                    tb.sidebar_label(),
+                                    egui::FontId::proportional(12.8),
+                                    txt_col,
+                                );
+                                if dirty {
+                                    let dot_col = if selected {
+                                        egui::Color32::WHITE
+                                    } else {
+                                        egui::Color32::from_rgb(245, 75, 95)
+                                    };
+                                    ui.painter().circle_filled(
+                                        egui::pos2(rect.max.x - 10.0, rect.center().y),
+                                        3.5,
+                                        dot_col,
+                                    );
+                                }
+                                if resp.clicked() {
                                     self.active_tab = tb;
                                 }
                             }
