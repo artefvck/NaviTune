@@ -81,7 +81,13 @@ impl PowerPlayApp {
             }
         }, |ui| {
             if show_zerorpm {
+                let gcn_fan_missing = arch.is_gcn_subtable() && self.raw_buffer.len() >= 0x34 && u16::from_le_bytes([self.raw_buffer[0x32], self.raw_buffer[0x33]]) == 0;
                 draw_card(ui, "Zero RPM", |ui| {
+                    if gcn_fan_missing {
+                        ui.colored_label(egui::Color32::from_rgb(160, 175, 195), "ATOM_Vega10_Fan_Table offset is 0x0000 in this VBIOS (read-only).");
+                        ui.add_space(4.0);
+                    }
+                    ui.add_enabled_ui(!gcn_fan_missing, |ui| {
                     ui.horizontal(|ui| {
                         let resp = crate::ui_theme::green_checkbox(ui, &mut self.fan_zero_rpm_enable, "Enable Zero RPM");
                         if resp.hovered() || resp.clicked() {
@@ -106,6 +112,7 @@ impl PowerPlayApp {
                     ui.add_space(4.0);
                     kv_row_1(ui, "Stop Temp (°C)", stop_t, &mut self.fan_stop_temp, 62.0);
                     kv_row_1(ui, "Start Temp (°C)", start_t, &mut self.fan_start_temp, 62.0);
+                    });
                 });
             }
             if show_fancurve {
