@@ -24,7 +24,7 @@ NaviTune (`navitune`) is a cross-platform Rust + `egui`/`eframe` GPU PowerPlayTa
 
 ```text
 src/
-├── main.rs                    # Desktop GUI entrypoint & PowerPlayApp shell
+├── main.rs                    # Desktop GUI entrypoint, macOS Settings sidebar/search & PowerPlayApp shell
 ├── cli/                       # Headless CLI (--inspect, --dump-all, --export-oc, --export-reg, --export-bin, --preset, --diff, --audit)
 ├── arch/                      # Silicon binary layouts & capability matrix (Polaris -> RDNA 3)
 │   ├── detect.rs              # PptArch detection, tab/card capability matrix

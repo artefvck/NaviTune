@@ -4,7 +4,14 @@
 
 - **Top Card**: macOS `IORegistry` GPU selector dropdown, **`Theme`** customizer, and **`Low GPU Mode (Theme) | Disables drop-shadows & hover animations for ~0% idle GPU |
 | Live Telemetry`** sensor bar.
-- **Tab Strip**: `Features` · `OC Limits` · `Power` · `Frequency` · `Curve` · `Fan` · `Calc` · `Classic` · `Advance` · `Safe Tune` · `More` · `Log`.
+- **macOS System Settings Sidebar (Default, toggleable via `Sidebar` button in Top Card)**:
+  - **Silicon Profile Card**: Displays detected GPU chip, byte size, and live `✔ Stock` / `● N B edited` status.
+  - **Smart Search (`Search settings...`)**: Filters sidebar categories and surfaces direct jump shortcuts (`MATCHING SETTINGS`) to specific parameters.
+  - **Grouped Categories with Colored Icon Badges & Dirty Dots (`●`)**:
+    - **TUNING**: `Features`, `OC Limits`, `Power & Rails`, `Clocks & PCIe`, `V/F & Thermal`, `Cooling & Fan`
+    - **SIMULATION**: `SMU Calculator`, `Classic WattMan`
+    - **TOOLS & SYSTEM**: `More & Advance`, `Diagnostics & Log`
+- **macOS Pill Toggle Switches**: Capsule toggle switches for `Live Telemetry`, `Low GPU Mode`, and tracked boolean features.
 - **Two-Column Cards**:
   - **Gray border**: Unmodified factory baseline.
   - **Disabled / Dimmed control**: Read-only guard (`0`-valued VBIOS field or `0x0` SMU mask) locked to prevent corrupting unused table space.

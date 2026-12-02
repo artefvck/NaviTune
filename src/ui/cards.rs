@@ -71,18 +71,21 @@ pub fn draw_card<R>(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&m
         d.insert_temp(egui::Id::new("cur_col_units"), (String::new(), String::new()));
         d.insert_temp(egui::Id::new("cur_box_idx"), 0usize);
     });
-    crate::ui_theme::card_frame(ui).show(ui, |ui| {
-        ui.set_width(inner_w);
-        ui.set_max_width(inner_w);
-        ui.spacing_mut().item_spacing.y = 5.0;
-        ui.colored_label(
-            crate::ui_theme::card_title_color(ui),
-            egui::RichText::new(title).size(13.5).strong(),
-        );
-        ui.add_space(3.0);
-        add_contents(ui);
-    });
-    ui.add_space(8.0);
+    crate::ui_theme::card_frame(ui)
+        .rounding(egui::Rounding::same(10.0))
+        .inner_margin(egui::Margin::symmetric(14.0, 11.0))
+        .show(ui, |ui| {
+            ui.set_width(inner_w);
+            ui.set_max_width(inner_w);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.colored_label(
+                crate::ui_theme::card_title_color(ui),
+                egui::RichText::new(title).size(13.5).strong(),
+            );
+            ui.add_space(4.0);
+            add_contents(ui);
+        });
+    ui.add_space(10.0);
 }
 
 pub fn label_with_var(ui: &mut egui::Ui, label: &str, var_tag: &str) {
@@ -203,6 +206,48 @@ pub fn draw_check_grid(ui: &mut egui::Ui, id: &str, cols: usize, items: &mut [(&
         });
 }
 
+pub fn macos_switch(ui: &mut egui::Ui, on: &mut bool, label: &str) -> egui::Response {
+    let desired = egui::vec2(32.0, 18.0);
+    let mut changed = false;
+    let resp = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let (rect, sw_resp) = ui.allocate_exact_size(desired, egui::Sense::click());
+        if sw_resp.clicked() {
+            *on = !*on;
+            changed = true;
+        }
+        let accent = ui.style().visuals.selection.bg_fill;
+        let track_col = if *on {
+            accent
+        } else {
+            egui::Color32::from_rgba_unmultiplied(135, 144, 160, 75)
+        };
+        let r = rect.height() * 0.5;
+        ui.painter().rect_filled(rect, egui::Rounding::same(r), track_col);
+        let knob_x = if *on { rect.max.x - r } else { rect.min.x + r };
+        ui.painter().circle_filled(
+            egui::pos2(knob_x, rect.center().y),
+            r - 2.2,
+            egui::Color32::WHITE,
+        );
+        if !label.is_empty() {
+            let lbl_resp = ui.add(egui::Label::new(egui::RichText::new(label).size(12.5)).sense(egui::Sense::click()));
+            if lbl_resp.clicked() {
+                *on = !*on;
+                changed = true;
+            }
+            sw_resp.union(lbl_resp)
+        } else {
+            sw_resp
+        }
+    }).inner;
+    let mut final_resp = resp;
+    if changed {
+        final_resp.mark_changed();
+    }
+    final_resp
+}
+
 pub fn draw_tracked_check(
     ui: &mut egui::Ui,
     ctx: &egui::Context,
@@ -223,7 +268,7 @@ pub fn draw_tracked_check(
     });
     let mut changed = false;
     ui.horizontal(|ui| {
-        let resp = crate::ui_theme::green_checkbox(ui, flag, label);
+        let resp = macos_switch(ui, flag, label);
         let tip = if *flag != base_val {
             format!("{} ({})\nCurrent: {}  |  Factory: {}", label, tag, *flag, base_val)
         } else {

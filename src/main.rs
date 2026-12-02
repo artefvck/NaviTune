@@ -72,6 +72,128 @@ enum Tab {
     Log,
 }
 
+impl Tab {
+    fn icon_badge(self) -> (&'static str, egui::Color32) {
+        match self {
+            Self::Features => ("⚙", egui::Color32::from_rgb(10, 132, 255)),
+            Self::OcLimits => ("🚀", egui::Color32::from_rgb(255, 69, 58)),
+            Self::Power => ("⚡", egui::Color32::from_rgb(255, 159, 10)),
+            Self::Frequency => ("⏱", egui::Color32::from_rgb(94, 92, 230)),
+            Self::Curve => ("📈", egui::Color32::from_rgb(191, 90, 242)),
+            Self::Fan => ("❄", egui::Color32::from_rgb(50, 173, 230)),
+            Self::Calc => ("🧮", egui::Color32::from_rgb(48, 209, 88)),
+            Self::Classic => ("🎛", egui::Color32::from_rgb(255, 55, 95)),
+            Self::More => ("🛠", egui::Color32::from_rgb(120, 128, 142)),
+            Self::Log => ("🔍", egui::Color32::from_rgb(40, 180, 165)),
+        }
+    }
+
+    fn is_dirty(self, app: &PowerPlayApp) -> bool {
+        if app.raw_buffer.is_empty() || app.baseline_buffer.len() != app.raw_buffer.len() {
+            return false;
+        }
+        let b = &app.baseline_buffer;
+        let r = &app.raw_buffer;
+        let arch = crate::ppt_arch::PptArch::detect(r);
+        let range_diff = |start: usize, end: usize| -> bool {
+            end <= r.len() && r[start..end] != b[start..end]
+        };
+        match (arch, self) {
+            (crate::ppt_arch::PptArch::Rdna2, Self::Features) => range_diff(0x0C2, 0x0D2) || range_diff(0x326, 0x32E),
+            (crate::ppt_arch::PptArch::Rdna2, Self::OcLimits) => range_diff(0x0E2, 0x252),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Power) => range_diff(0x32E, 0x356) || range_diff(0x380, 0x388) || range_diff(0x3A6, 0x3AE) || range_diff(0x66A, 0x67A),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Frequency) => range_diff(0x52E, 0x5DE) || range_diff(0x6F6, 0x6FE),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Curve) => range_diff(0x356, 0x368) || range_diff(0x3B2, 0x3C2) || range_diff(0x74E, 0x772) || range_diff(0x7AA, 0x7D6),
+            (crate::ppt_arch::PptArch::Rdna2, Self::Fan) => range_diff(0x6FE, 0x727),
+            (crate::ppt_arch::PptArch::Rdna2, Self::More) => range_diff(0x38E, 0x392) || range_diff(0x5E6, 0x626) || range_diff(0x736, 0x74E) || range_diff(0x75A, 0x766) || range_diff(0x772, 0x782) || range_diff(0x80E, 0x82A),
+            (_, Self::Calc | Self::Classic) => app.static_off_a.iter().chain(&app.static_off_b).chain(&app.static_off_c).any(|v| v.abs() > 1e-7),
+            _ => false,
+        }
+    }
+
+    fn sidebar_label(self) -> &'static str {
+        match self {
+            Self::Features => "Features",
+            Self::OcLimits => "OC Limits",
+            Self::Power => "Power & Rails",
+            Self::Frequency => "Clocks & PCIe",
+            Self::Curve => "V/F & Thermal",
+            Self::Fan => "Cooling & Fan",
+            Self::Calc => "SMU Calculator",
+            Self::Classic => "Classic WattMan",
+            Self::More => "More & Advance",
+            Self::Log => "Diagnostics & Log",
+        }
+    }
+
+    fn page_header(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Features => ("OverDrive & SMU Features", "Enable or mask firmware feature bits (FeaturesToRun / PlatformCaps) and OverDrive 8 capabilities."),
+            Self::OcLimits => ("OverDrive Slider Limits", "Configure driver OverDrive min/max bounds for GFX clock, memory clock, power %, and fan RPM."),
+            Self::Power => ("Power, TDC & Voltage Rails", "Tune socket power limits (PPT), thermal design current (TDC), core voltage bounds, ULV, and memory rails."),
+            Self::Frequency => ("Clocks, UCLK DPM & PCIe", "Set GFX, SoC, FCLK, multimedia clock ranges, memory UCLK DPM states, and PCIe link speed/lanes."),
+            Self::Curve => ("V/F Curve & Thermal Limits", "Shape static quadratic V/F curves, AVFS voltage offsets, DCBTC tolerances, and thermal throttle ceilings."),
+            Self::Fan => ("Cooling & 5-Point Fan Curve", "Configure Zero RPM thresholds, PWM/RPM ceilings, acoustic targets, and interactive 5-point fan curves."),
+            Self::Calc => ("Universal SMU Envelope Calculator", "Simulate AVFS quadratic V(f), DCBTC droop failsafe risk, Infinity Fabric ratio, and PPT0 power headroom."),
+            Self::Classic => ("Classic Adrenalin WattMan", "Edit 3-point (Min / Mid / Max) V/F curves solved directly into SMU quadratic coefficients with coupled fan scaling."),
+            Self::More => ("MorePowerTool, Safe Tune & Cross-OS", "Access advanced MPT power/throttler/DFLL modals, Safe Tune presets, and macOS / Windows / Linux deployment."),
+            Self::Log => ("Diagnostics, Offset Map & Parity Audit", "Inspect VBIOS headers, $PSP directories, byte-level hex offsets, and live UI-to-struct parity."),
+        }
+    }
+
+    fn search_entries() -> &'static [(Tab, &'static str, &'static str)] {
+        &[
+            (Tab::Features, "VCN_PG (Bit 22 — RX 6600 500 MHz Fix)", "vcn_pg bit 22 500mhz rx6600 macos features"),
+            (Tab::Features, "FeaturesToRun (64-bit SMU Mask)", "featurestorun smu mask dpm gfxoff baco ds_gfxclk"),
+            (Tab::Features, "OverDrive 8 Capabilities (od_feature_flags)", "od8 overdrive capabilities flags"),
+            (Tab::OcLimits, "Max OD GFX / Memory Clock (MHz)", "od_gfx_max od_mem_max slider ceiling"),
+            (Tab::OcLimits, "Max OD Power Limit (+%)", "od_pwr_max power slider ceiling"),
+            (Tab::Power, "Socket Power Limit PPT0..PPT3 (W)", "ppt0 ppt1 ppt2 ppt3 socket power limit watt 0x32e"),
+            (Tab::Power, "TDC Current Limits GFX / Soc (A)", "tdc_limit_gfx tdc_limit_soc ampere 0x34e"),
+            (Tab::Power, "Core GFX / Soc Voltage Min & Max (mV)", "min_voltage_gfx max_voltage_gfx mv 0x3a6"),
+            (Tab::Power, "ULV Voltage Bounds & Memory VDDCI / MVDD", "ulv vddci mvdd memory voltage 0x380 0x66a"),
+            (Tab::Frequency, "GFX / SoC / FCLK Frequency Range (MHz)", "freq_gfx freq_soc freq_fclk infinity fabric"),
+            (Tab::Frequency, "Memory UCLK DPM 0..3 Clocks (MHz)", "freq_uclk dpm0 dpm3 memory clock 0x57e"),
+            (Tab::Frequency, "PCIe Gen Speed, Lane Count & LCLK", "pcie gen lanes lclk link 0x6f6"),
+            (Tab::Curve, "Static V/F Curve & AVFS Offset (a, b, c)", "static_volt_gfx static_volt_offset avfs 0x74e 0x7aa"),
+            (Tab::Curve, "Thermal Throttle Limits (Edge, Hotspot, Mem)", "temp_limit edge hotspot mem vr_gfx 0x356"),
+            (Tab::Curve, "DCBTC Droop Tolerance & GuardBand", "dcbtc dctol droop 0x7c2"),
+            (Tab::Fan, "Zero RPM Stop / Start Temperatures (°C)", "zero rpm fan_stop_temp fan_start_temp 0x6fe"),
+            (Tab::Fan, "5-Point Fan Curve & Max RPM / Min PWM", "fan curve pwm max rpm acoustic 0x716"),
+            (Tab::Calc, "Universal SMU Envelope & Droop Simulator", "calc simulator headroom 500mhz"),
+            (Tab::Classic, "Classic WattMan 3-Point V/F Curve Solver", "classic wattman 3 point lagrange"),
+            (Tab::More, "More Power Limits (PPT0..3, TDC & Tau)", "more power tau 0x336 0x352"),
+            (Tab::More, "Throttler Control (19-bit ThrottlerPolicy)", "throttler policy 0x38e 0x3a4"),
+            (Tab::More, "More Curve Settings (PerPartDroop, dBtcGb, VC BTC)", "dfll perpartdroop dbtcgb aginggb vc_btc 0x5ea 0x736 0x80e"),
+            (Tab::More, "DPM Debug Overrides (15-bit Mask)", "debug overrides 0x826"),
+            (Tab::More, "Safe Tune Presets (Quiet UV / Balanced OC)", "safe tune preset undervolt overclock"),
+            (Tab::More, "Cross-OS Deployment (macOS / Windows / Linux)", "advance macos opencore plist kext windows reg linux sysfs systemd"),
+            (Tab::Log, "Native Offset Map & VBIOS Checksum Audit", "native offset struct vbios psp checksum audit"),
+        ]
+    }
+
+    fn matches_query(self, q: &str) -> bool {
+        if q.is_empty() { return true; }
+        let (title, sub) = self.page_header();
+        let kw = match self {
+            Self::Features => "features smu bitmask overdrive vcn_pg baco gfxoff",
+            Self::OcLimits => "oc limits slider ceiling max min",
+            Self::Power => "power watt ppt tdc ampere voltage mv vddci mvdd ulv",
+            Self::Frequency => "frequency mhz gfx soc fclk uclk memory dpm pcie gen lanes lclk",
+            Self::Curve => "curve avfs vid thermal temp hotspot edge dcbtc",
+            Self::Fan => "fan cooling rpm pwm zero rpm acoustic hysteresis",
+            Self::Calc => "calc simulator droop 500mhz headroom",
+            Self::Classic => "classic wattman 3 point lagrange",
+            Self::More => "more mpt throttler debug overrides safe tune preset advance macos windows linux rom plist kext reg sysfs",
+            Self::Log => "log audit offset map struct vbios psp checksum",
+        };
+        self.sidebar_label().to_ascii_lowercase().contains(q)
+            || title.to_ascii_lowercase().contains(q)
+            || sub.to_ascii_lowercase().contains(q)
+            || kw.contains(q)
+    }
+}
+
 #[derive(PartialEq, Clone, Copy)]
 pub enum AdvanceOsTab {
     MacOS,
@@ -213,6 +335,195 @@ impl eframe::App for PowerPlayApp {
             });
 
         self.draw_save_diff_modal(ctx);
+        let sidebar_id = egui::Id::new("macos_sidebar_enabled");
+        let use_sidebar = ctx.data(|d| d.get_temp::<bool>(sidebar_id).unwrap_or(true));
+        let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
+        if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && self.active_tab == Tab::Curve {
+            self.active_tab = Tab::Features;
+        }
+
+        if use_sidebar {
+            egui::SidePanel::left("macos_settings_sidebar")
+                .resizable(true)
+                .default_width(218.0)
+                .width_range(185.0..=280.0)
+                .show(ctx, |ui| {
+                    ui.add_space(6.0);
+                    crate::ui_theme::card_frame(ui)
+                        .rounding(egui::Rounding::same(10.0))
+                        .inner_margin(egui::Margin::symmetric(10.0, 9.0))
+                        .show(ui, |ui| {
+                            ui.set_width((ui.available_width() - 4.0).max(140.0));
+                            let chip_title = if self.raw_buffer.is_empty() {
+                                "No Table Loaded".to_string()
+                            } else if cur_arch == crate::ppt_arch::PptArch::Rdna2 {
+                                crate::pptable_rdna2::AtomSmcDpmInfoV4_9::from_bytes(&self.raw_buffer)
+                                    .map(|t2| t2.detect_chip(&self.raw_buffer).display_name().to_string())
+                                    .unwrap_or_else(|| cur_arch.label().to_string())
+                            } else {
+                                format!("{} ({})", cur_arch.label(), cur_arch.smu_generation())
+                            };
+                            ui.label(egui::RichText::new(chip_title).size(12.5).strong());
+                            if !self.raw_buffer.is_empty() {
+                                let mod_cnt = self.modified_byte_count();
+                                ui.horizontal(|ui| {
+                                    ui.small(format!("{} B", self.raw_buffer.len()));
+                                    ui.small("·");
+                                    if mod_cnt > 0 {
+                                        ui.colored_label(
+                                            egui::Color32::from_rgb(245, 95, 115),
+                                            egui::RichText::new(format!("● {} B edited", mod_cnt)).small().strong(),
+                                        );
+                                    } else {
+                                        ui.colored_label(
+                                            egui::Color32::from_rgb(80, 210, 120),
+                                            egui::RichText::new("✔ Stock").small(),
+                                        );
+                                    }
+                                });
+                            } else {
+                                ui.small("Load .rom / .mpt / .bin");
+                            }
+                        });
+
+                    ui.add_space(6.0);
+                    let q_id = egui::Id::new("macos_sidebar_search");
+                    let mut query = ctx.data(|d| d.get_temp::<String>(q_id).unwrap_or_default());
+                    let had_query = !query.is_empty();
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut query)
+                                .hint_text("Search settings...")
+                                .desired_width((ui.available_width() - if had_query { 26.0 } else { 4.0 }).max(110.0)),
+                        );
+                        if !query.is_empty() && ui.small_button("✕").clicked() {
+                            query.clear();
+                        }
+                    });
+                    ctx.data_mut(|d| d.insert_temp(q_id, query.clone()));
+                    ui.add_space(6.0);
+
+                    let q_low = query.trim().to_ascii_lowercase();
+                    let accent = ctx.style().visuals.selection.bg_fill;
+                    egui::ScrollArea::vertical().id_salt("macos_sidebar_scroll").show(ui, |ui| {
+                        let groups: [(&str, &[Tab]); 3] = [
+                            ("TUNING", &[Tab::Features, Tab::OcLimits, Tab::Power, Tab::Frequency, Tab::Curve, Tab::Fan]),
+                            ("SIMULATION", &[Tab::Calc, Tab::Classic]),
+                            ("TOOLS & SYSTEM", &[Tab::More, Tab::Log]),
+                        ];
+                        for (cat, tabs) in groups {
+                            let visible_tabs: Vec<Tab> = tabs.iter().copied().filter(|&tb| {
+                                if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && tb == Tab::Curve {
+                                    return false;
+                                }
+                                tb.matches_query(&q_low)
+                            }).collect();
+                            if visible_tabs.is_empty() { continue; }
+                            ui.add_space(4.0);
+                            ui.label(
+                                egui::RichText::new(cat)
+                                    .size(10.5)
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(142, 152, 170)),
+                            );
+                            ui.add_space(2.0);
+                            for tb in visible_tabs {
+                                let selected = self.active_tab == tb;
+                                let dirty = tb.is_dirty(self);
+                                let (icon_glyph, badge_col) = tb.icon_badge();
+                                let row_w = (ui.available_width() - 4.0).max(120.0);
+                                let fill = if selected { accent } else { egui::Color32::TRANSPARENT };
+                                let txt_col = if selected {
+                                    egui::Color32::WHITE
+                                } else {
+                                    ui.style().visuals.text_color()
+                                };
+                                let (rect, resp) = ui.allocate_exact_size(egui::vec2(row_w, 27.0), egui::Sense::click());
+                                if resp.hovered() && !selected {
+                                    ui.painter().rect_filled(
+                                        rect,
+                                        egui::Rounding::same(7.0),
+                                        egui::Color32::from_rgba_unmultiplied(150, 160, 180, 32),
+                                    );
+                                } else if selected {
+                                    ui.painter().rect_filled(rect, egui::Rounding::same(7.0), fill);
+                                }
+                                let badge_rect = egui::Rect::from_min_size(
+                                    egui::pos2(rect.min.x + 6.0, rect.center().y - 9.0),
+                                    egui::vec2(18.0, 18.0),
+                                );
+                                ui.painter().rect_filled(badge_rect, egui::Rounding::same(4.5), badge_col);
+                                ui.painter().text(
+                                    badge_rect.center(),
+                                    egui::Align2::CENTER_CENTER,
+                                    icon_glyph,
+                                    egui::FontId::proportional(11.0),
+                                    egui::Color32::WHITE,
+                                );
+                                ui.painter().text(
+                                    egui::pos2(badge_rect.max.x + 8.0, rect.center().y),
+                                    egui::Align2::LEFT_CENTER,
+                                    tb.sidebar_label(),
+                                    egui::FontId::proportional(12.8),
+                                    txt_col,
+                                );
+                                if dirty {
+                                    let dot_col = if selected {
+                                        egui::Color32::WHITE
+                                    } else {
+                                        egui::Color32::from_rgb(245, 75, 95)
+                                    };
+                                    ui.painter().circle_filled(
+                                        egui::pos2(rect.max.x - 10.0, rect.center().y),
+                                        3.5,
+                                        dot_col,
+                                    );
+                                }
+                                if resp.clicked() {
+                                    self.active_tab = tb;
+                                }
+                            }
+                            ui.add_space(4.0);
+                        }
+                        if !q_low.is_empty() {
+                            let field_hits: Vec<(Tab, &str)> = Tab::search_entries()
+                                .iter()
+                                .filter(|(tb, lbl, kw)| {
+                                    if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && *tb == Tab::Curve {
+                                        return false;
+                                    }
+                                    lbl.to_ascii_lowercase().contains(&q_low) || kw.contains(&q_low)
+                                })
+                                .map(|(tb, lbl, _)| (*tb, *lbl))
+                                .collect();
+                            if !field_hits.is_empty() {
+                                ui.separator();
+                                ui.label(
+                                    egui::RichText::new("MATCHING SETTINGS")
+                                        .size(10.5)
+                                        .strong()
+                                        .color(egui::Color32::from_rgb(142, 152, 170)),
+                                );
+                                ui.add_space(2.0);
+                                for (tb, lbl) in field_hits.into_iter().take(8) {
+                                    let row_w = (ui.available_width() - 4.0).max(120.0);
+                                    let btn = egui::Button::new(
+                                        egui::RichText::new(format!("{} › {}", tb.sidebar_label(), lbl)).size(11.3),
+                                    )
+                                    .fill(egui::Color32::from_rgba_unmultiplied(140, 155, 185, 24))
+                                    .rounding(egui::Rounding::same(6.0))
+                                    .min_size(egui::vec2(row_w, 24.0));
+                                    if ui.add(btn).clicked() {
+                                        self.active_tab = tb;
+                                        ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_search_jump_banner"), format!("{} › {}", tb.sidebar_label(), lbl)));
+                                    }
+                                }
+                            }
+                        }
+                    });
+                });
+        }
+
         egui::CentralPanel::default().show(ctx, |ui| {
             crate::ui_theme::card_frame(ui).inner_margin(6.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
@@ -230,7 +541,7 @@ impl eframe::App for PowerPlayApp {
                 let current_text = self.gpus.get(self.selected_gpu).cloned().unwrap_or_else(|| "Select GPU Path...".into());
                 let mut picked_gpu: Option<usize> = None;
                 egui::ComboBox::from_id_salt("gpu_selector")
-                    .width((ui.available_width() - 92.0).max(140.0))
+                    .width((ui.available_width() - 154.0).max(120.0))
                     .selected_text(current_text)
                     .show_ui(ui, |ui| {
                         for (i, gpu) in self.gpus.iter().enumerate() {
@@ -244,15 +555,20 @@ impl eframe::App for PowerPlayApp {
                 }
                 let id_open = egui::Id::new("tahoe_theme_open");
                 let mut theme_open = ctx.data(|d| d.get_temp::<bool>(id_open).unwrap_or(false));
-                if ui.add_sized([76.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
+                if ui.add_sized([68.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
                     theme_open = !theme_open;
                     ctx.data_mut(|d| d.insert_temp(id_open, theme_open));
+                }
+                let mut sb_on = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
+                if ui.add_sized([66.0, 22.0], egui::Button::new("Sidebar").selected(sb_on)).on_hover_text("Toggle macOS System Settings Sidebar vs Classic Top Tabs").clicked() {
+                    sb_on = !sb_on;
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_sidebar_enabled"), sb_on));
                 }
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let was_on = self.live_telemetry_on;
-                    ui.toggle_value(&mut self.live_telemetry_on, "Live Telemetry");
+                    crate::card_layout::macos_switch(ui, &mut self.live_telemetry_on, "Live Telemetry");
                     if !self.live_telemetry_on && was_on {
                         if let Some(stop) = self.telemetry_stop.take() {
                             stop.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -342,7 +658,7 @@ impl eframe::App for PowerPlayApp {
                         ui.small("Tick:");
                         changed |= ui.color_edit_button_srgba(&mut check).changed();
                         ui.separator();
-                        changed |= crate::ui_theme::green_checkbox(ui, &mut low_gpu, "Low GPU Mode").changed();
+                        changed |= crate::card_layout::macos_switch(ui, &mut low_gpu, "Low GPU Mode").changed();
 
                         if changed {
                             crate::ui_theme::apply_full_theme(ctx, alpha, accent, base, text, check, low_gpu);
@@ -351,31 +667,47 @@ impl eframe::App for PowerPlayApp {
                 }
             });
             ui.add_space(6.0);
-            ui.horizontal_wrapped(|ui| {
-                for (tab, label) in [
-                    (Tab::Features, "Features"),
-                    (Tab::OcLimits, "OC Limits"),
-                    (Tab::Power, "Power"),
-                    (Tab::Frequency, "Frequency"),
-                    (Tab::Curve, "Curve"),
-                    (Tab::Fan, "Fan"),
-                    (Tab::Calc, "Calc"),
-                    (Tab::Classic, "Classic"),
-                    (Tab::More, "More"),
-                    (Tab::Log, "Log"),
-                ] {
-                    let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
-                    if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) {
-                        if self.active_tab == Tab::Curve {
-                            self.active_tab = Tab::Features;
-                        }
-                        if tab == Tab::Curve {
-                            continue;
+            let sb_active = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
+            if sb_active {
+                let (pg_title, pg_sub) = self.active_tab.page_header();
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(pg_title).size(17.5).strong());
+                    let jump_id = egui::Id::new("macos_search_jump_banner");
+                    let jump_txt = ctx.data(|d| d.get_temp::<String>(jump_id).unwrap_or_default());
+                    if !jump_txt.is_empty() {
+                        ui.add_space(8.0);
+                        ui.colored_label(
+                            egui::Color32::from_rgb(90, 185, 255),
+                            egui::RichText::new(format!("🔎 {}", jump_txt)).small().strong(),
+                        );
+                        if ui.small_button("✕").clicked() {
+                            ctx.data_mut(|d| d.remove::<String>(jump_id));
                         }
                     }
-                    ui.selectable_value(&mut self.active_tab, tab, label);
-                }
-            });
+                });
+                ui.label(egui::RichText::new(pg_sub).size(11.8).weak());
+            } else {
+                ui.horizontal_wrapped(|ui| {
+                    for (tab, label) in [
+                        (Tab::Features, "Features"),
+                        (Tab::OcLimits, "OC Limits"),
+                        (Tab::Power, "Power"),
+                        (Tab::Frequency, "Frequency"),
+                        (Tab::Curve, "Curve"),
+                        (Tab::Fan, "Fan"),
+                        (Tab::Calc, "Calc"),
+                        (Tab::Classic, "Classic"),
+                        (Tab::More, "More"),
+                        (Tab::Log, "Log"),
+                    ] {
+                        let cur_arch = crate::ppt_arch::PptArch::detect(&self.raw_buffer);
+                        if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && tab == Tab::Curve {
+                            continue;
+                        }
+                        ui.selectable_value(&mut self.active_tab, tab, label);
+                    }
+                });
+            }
             ui.separator();
 
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
