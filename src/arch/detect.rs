@@ -219,6 +219,18 @@ impl PptArch {
                 "tdc_limit_soc (0x368)",
                 "mem_vddci / mem_mvdd (0x7D4 / 0x7DC)",
             ),
+            Self::Vega10 => (
+                "PowerTune usSocketPowerLimit (0x042 + 0x57)",
+                "PowerTune usTdcLimit (0x042 + 0x55)",
+                "N/A (Vega 10)",
+                "vddmem_lookup_table (0x040)",
+            ),
+            Self::Polaris => (
+                "PowerTune usMaximumPowerDeliveryLimit (0x039 + 0x2D)",
+                "PowerTune usTDC (0x039 + 0x05)",
+                "N/A (Polaris)",
+                "mclk_dep_table VDDCI/MVDD (0x02B)",
+            ),
             _ => (
                 "Power Limit (W)",
                 "TDC GFX (A)",
@@ -783,11 +795,7 @@ impl PptArch {
 
     pub fn supports_card_in_buf(self, card: PptCard, buf: &[u8]) -> bool {
         match card {
-            PptCard::FanLimits => match self {
-                Self::Rdna1 | Self::Rdna2 | Self::Rdna3 => true,
-                Self::Vega20 => buf.len() >= 1924,
-                _ => false,
-            },
+            PptCard::FanLimits => matches!(self, Self::Vega20 | Self::Rdna1 | Self::Rdna2 | Self::Rdna3),
             PptCard::UlvVoltage => {
                 self.supports_card(card) && !(self == Self::Vega20 && buf.len() < 1900)
             }
@@ -800,13 +808,13 @@ impl PptArch {
             PptCard::CoreVoltage | PptCard::MemoryVoltage | PptCard::ClockLimits | PptCard::MemoryDpm | PptCard::OverDrive | PptCard::FanSettingsAndLimits => true,
             PptCard::FanLimits => matches!(self, Self::Vega20 | Self::Rdna1 | Self::Rdna2 | Self::Rdna3),
             PptCard::ZeroRpm => !matches!(self, Self::Polaris),
-            PptCard::PowerAndCurrent => !matches!(self, Self::Vega10),
+            PptCard::PowerAndCurrent => true,
             PptCard::UlvVoltage => !self.is_gcn_subtable(),
             PptCard::PcieAndLinkClocks => self.has_pcie_and_lclk_limits(),
             PptCard::VfCurve => self.has_vf_curve_points(),
             PptCard::VidCurveAndOffset => self.has_vid_and_voltage_offset(),
             PptCard::FanCurve => self.has_fan_curve_points() && self.has_fan_acoustic_and_throttling(),
-            PptCard::ThermalLimits => self.has_thermal_limits_array(),
+            PptCard::ThermalLimits => self.has_thermal_limits_array() || matches!(self, Self::Vega10),
             PptCard::ThermalVmin => matches!(self, Self::Rdna2),
             PptCard::PowerModeAcoustic => self.has_power_mode_acoustic(),
             PptCard::PowerModes => self.has_multi_power_modes(),
