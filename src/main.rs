@@ -396,10 +396,10 @@ impl eframe::App for PowerPlayApp {
 
         if use_sidebar {
             egui::SidePanel::left("macos_settings_sidebar")
-                .resizable(true)
-                .default_width(218.0)
-                .width_range(185.0..=280.0)
+                .resizable(false)
+                .exact_width(218.0)
                 .show(ctx, |ui| {
+                    ui.set_max_width(204.0);
                     ui.add_space(6.0);
                     crate::ui_theme::card_frame(ui)
                         .rounding(egui::Rounding::same(10.0))
@@ -443,10 +443,11 @@ impl eframe::App for PowerPlayApp {
                     let mut query = ctx.data(|d| d.get_temp::<String>(q_id).unwrap_or_default());
                     let had_query = !query.is_empty();
                     ui.horizontal(|ui| {
+                        let te_w = if had_query { 164.0 } else { 194.0 };
                         let te_resp = ui.add(
                             egui::TextEdit::singleline(&mut query)
                                 .hint_text("Search settings... (⌘K)")
-                                .desired_width((ui.available_width() - if had_query { 26.0 } else { 4.0 }).max(110.0)),
+                                .desired_width(te_w),
                         );
                         if ctx.data_mut(|d| {
                             let f = d.get_temp::<bool>(egui::Id::new("macos_focus_search")).unwrap_or(false);
