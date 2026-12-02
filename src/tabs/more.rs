@@ -50,9 +50,9 @@ impl PowerPlayApp {
                         if let Some(dfll) = mpt.dfll_curve {
                             let mdl = match self.raw_buffer[dfll.dfll_model_off] {
                                 0 => "fused piece-wise",
-                                1 => "PerPart piece-wise linear",
-                                2 => "piece-wise linear",
-                                3 => "quadratic",
+                                1 => "piece-wise linear",
+                                2 => "quadratic",
+                                3 => "PerPart piece-wise linear",
                                 m => if m > 3 { "custom" } else { "unknown" },
                             };
                             let src = if self.raw_buffer[dfll.gfxclk_source_off] == 0 { "DFLL" } else { "PLL" };
@@ -332,9 +332,9 @@ impl PowerPlayApp {
                                 let mut mode = self.raw_buffer[dfll.dfll_model_off];
                                 for (val, lbl) in [
                                     (0u8, "fused piece-wise"),
-                                    (1, "PerPart piece-wise linear"),
-                                    (2, "piece-wise linear"),
-                                    (3, "quadratic"),
+                                    (1, "piece-wise linear"),
+                                    (2, "quadratic"),
+                                    (3, "PerPart piece-wise linear"),
                                 ] {
                                     if ui.radio_value(&mut mode, val, lbl).changed() {
                                         self.raw_buffer[dfll.dfll_model_off] = mode; curve_raw_dirty = true;
