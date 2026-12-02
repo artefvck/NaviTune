@@ -103,12 +103,17 @@ impl PowerPlayApp {
                     draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::MemoryVoltage), |ui| {
                         kv_header_2(ui, "VDDCI", "MVDD", 62.0);
                         if !arch.has_per_dpm_mem_voltage() || (arch.is_rdna1() && self.raw_buffer.len() >= 1924) {
-                            let prev_max = self.mem_dpm_volt[3];
+                            let active_idx = (0..4).rev().find(|&i| self.mem_dpm_volt[i][0] > 0 || self.mem_dpm_volt[i][1] > 0).unwrap_or(3);
+                            let has_rail = self.mem_dpm_volt[active_idx][0] > 0 || self.mem_dpm_volt[active_idx][1] > 0;
+                            let prev_val = self.mem_dpm_volt[active_idx];
                             let rail_lbl = if arch.is_vega() { "HBM2 Rail (All DPM)" } else { "Max (VDDCI/MVDD)" };
-                            kv_row_2(ui, rail_lbl, arch.memory_voltage_offset_label_for_buf(&self.raw_buffer), &mut self.mem_dpm_volt[3], 62.0);
-                            if self.mem_dpm_volt[3] != prev_max {
-                                for i in 0..3 {
-                                    self.mem_dpm_volt[i] = self.mem_dpm_volt[3];
+                            ui.add_enabled_ui(has_rail, |ui| {
+                                kv_row_2(ui, rail_lbl, arch.memory_voltage_offset_label_for_buf(&self.raw_buffer), &mut self.mem_dpm_volt[active_idx], 62.0);
+                            }).response.on_disabled_hover_text("Memory voltage rail absent or 0 mV in this VBIOS");
+                            if has_rail && self.mem_dpm_volt[active_idx] != prev_val {
+                                let updated = self.mem_dpm_volt[active_idx];
+                                for slot in self.mem_dpm_volt.iter_mut().take(active_idx + 1) {
+                                    *slot = updated;
                                 }
                             }
                         } else {
