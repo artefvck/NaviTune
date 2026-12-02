@@ -26,7 +26,7 @@ rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "t
 
 [profile.release]
 opt-level = "z"
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = true
 
