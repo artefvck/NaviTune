@@ -61,6 +61,13 @@ impl PowerPlayApp {
                                     ui.label(format!("PPT{}", i)).on_hover_text(format!("socket_power_limit_ac[{}] @ 0x{:03X}", i, off));
                                 });
                             }
+                        } else if mpt.gcn_powertune {
+                            ui.horizontal(|ui| {
+                                if ui.add_sized([82.0, 20.0], egui::DragValue::new(&mut self.power_limit_w).range(0..=1000)).changed() {
+                                    self.sync_fields_to_buffer();
+                                }
+                                ui.label("PowerTune Max (W)");
+                            });
                         } else { ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation())); }
                     });
 

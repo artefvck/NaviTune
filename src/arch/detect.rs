@@ -26,11 +26,24 @@ pub struct MptDfllCurveLayout {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MptLegacyCurveLayout {
+    pub load_line_gfx_off: Option<usize>,
+    pub load_line_soc_off: Option<usize>,
+    pub ulv_offset_soc_off: Option<usize>,
+    pub ulv_offset_gfx_off: Option<usize>,
+    pub ulv_vmin_gfx_off: Option<usize>,
+    pub ulv_vmin_soc_off: Option<usize>,
+    pub gcn_ulv_offset_off: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MptArchLayout {
     pub power: Option<MptPowerLayout>,
+    pub gcn_powertune: bool,
     pub throttler_policy: Option<(usize, u32)>,
     pub debug_overrides: Option<(usize, u32)>,
     pub dfll_curve: Option<MptDfllCurveLayout>,
+    pub legacy_curve: Option<MptLegacyCurveLayout>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -939,6 +952,7 @@ impl PptArch {
                     tdc_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, tdc_limit_gfx),
                     tdc_tau_base: Some(offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, tdc_limit_gfx) + 4),
                 }),
+                gcn_powertune: false,
                 throttler_policy: if buf.len() >= 0x392 { Some((0x38E, 0x000F_FFFE)) } else { None },
                 debug_overrides: if buf.len() >= 0x82A { Some((0x826, 0x7FFF)) } else { None },
                 dfll_curve: if buf.len() >= 0x826 {
@@ -961,6 +975,7 @@ impl PptArch {
                 } else {
                     None
                 },
+                legacy_curve: None,
             },
             Self::Rdna3 => MptArchLayout {
                 power: Some(MptPowerLayout {
@@ -970,43 +985,94 @@ impl PptArch {
                     tdc_base: offset_of!(crate::pptable_rdna3::AtomSmcDpmInfoV4_12, tdc_limit_gfx),
                     tdc_tau_base: None,
                 }),
+                gcn_powertune: false,
                 throttler_policy: None,
                 debug_overrides: None,
                 dfll_curve: None,
+                legacy_curve: Some(MptLegacyCurveLayout {
+                    load_line_gfx_off: None, load_line_soc_off: None,
+                    ulv_offset_soc_off: None, ulv_offset_gfx_off: None,
+                    ulv_vmin_gfx_off: Some(offset_of!(crate::pptable_rdna3::AtomSmcDpmInfoV4_12, ulv_voltage_vmin_gfx)),
+                    ulv_vmin_soc_off: Some(offset_of!(crate::pptable_rdna3::AtomSmcDpmInfoV4_12, ulv_voltage_vmin_soc)),
+                    gcn_ulv_offset_off: None,
+                }),
             },
             Self::Rdna1 => {
-                let power = if let Some(r1) = crate::pptable_rdna1::Rdna1ParsedState::parse(buf) {
-                    Some(MptPowerLayout {
-                        ppt_base: r1.outer_sz + 0x00C,
-                        ppt_count: 4,
-                        ppt_tau_base: Some(r1.outer_sz + 0x014),
-                        tdc_base: r1.outer_sz + 0x030,
-                        tdc_tau_base: None,
-                    })
+                if let Some(r1) = crate::pptable_rdna1::Rdna1ParsedState::parse(buf) {
+                    MptArchLayout {
+                        power: Some(MptPowerLayout {
+                            ppt_base: r1.outer_sz + 0x00C, ppt_count: 4,
+                            ppt_tau_base: Some(r1.outer_sz + 0x014),
+                            tdc_base: r1.outer_sz + 0x030, tdc_tau_base: None,
+                        }),
+                        gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None,
+                        legacy_curve: Some(MptLegacyCurveLayout {
+                            load_line_gfx_off: Some(r1.outer_sz + 0x040), load_line_soc_off: Some(r1.outer_sz + 0x042),
+                            ulv_offset_soc_off: Some(r1.outer_sz + 0x044), ulv_offset_gfx_off: Some(r1.outer_sz + 0x046),
+                            ulv_vmin_gfx_off: Some(r1.outer_sz + 0x064), ulv_vmin_soc_off: Some(r1.outer_sz + 0x066),
+                            gcn_ulv_offset_off: None,
+                        }),
+                    }
                 } else {
-                    Some(MptPowerLayout {
-                        ppt_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac),
-                        ppt_count: 4,
-                        ppt_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac_tau)),
-                        tdc_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx),
-                        tdc_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx) + 4),
-                    })
-                };
-                MptArchLayout { power, throttler_policy: None, debug_overrides: None, dfll_curve: None }
+                    MptArchLayout {
+                        power: Some(MptPowerLayout {
+                            ppt_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac), ppt_count: 4,
+                            ppt_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, socket_power_limit_ac_tau)),
+                            tdc_base: offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx),
+                            tdc_tau_base: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, tdc_limit_gfx) + 4),
+                        }),
+                        gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None,
+                        legacy_curve: Some(MptLegacyCurveLayout {
+                            load_line_gfx_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, load_line_slope_gfx)),
+                            load_line_soc_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, load_line_slope_soc)),
+                            ulv_offset_soc_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, ulv_voltage_offset_soc)),
+                            ulv_offset_gfx_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, ulv_voltage_offset_gfx)),
+                            ulv_vmin_gfx_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, min_voltage_ulv_gfx)),
+                            ulv_vmin_soc_off: Some(offset_of!(crate::pptable_rdna1::AtomSmcDpmInfoV4_5, min_voltage_ulv_soc)),
+                            gcn_ulv_offset_off: None,
+                        }),
+                    }
+                }
             }
             Self::Vega20 if buf.len() >= 1924 => MptArchLayout {
                 power: Some(MptPowerLayout {
-                    ppt_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac),
-                    ppt_count: 4,
+                    ppt_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac), ppt_count: 4,
                     ppt_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac_tau)),
                     tdc_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx),
                     tdc_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx) + 4),
                 }),
-                throttler_policy: None,
-                debug_overrides: None,
-                dfll_curve: None,
+                gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None,
+                legacy_curve: Some(MptLegacyCurveLayout {
+                    load_line_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, load_line_slope_gfx)),
+                    load_line_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, load_line_slope_soc)),
+                    ulv_offset_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, ulv_voltage_offset_soc)),
+                    ulv_offset_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, ulv_voltage_offset_gfx)),
+                    ulv_vmin_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, min_voltage_ulv_gfx)),
+                    ulv_vmin_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, min_voltage_ulv_soc)),
+                    gcn_ulv_offset_off: None,
+                }),
             },
-            _ => MptArchLayout { power: None, throttler_policy: None, debug_overrides: None, dfll_curve: None },
+            Self::Vega20 => MptArchLayout {
+                power: Some(MptPowerLayout { ppt_base: 0x016, ppt_count: 1, ppt_tau_base: None, tdc_base: 0x018, tdc_tau_base: None }),
+                gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None, legacy_curve: None,
+            },
+            Self::Vega10 => MptArchLayout {
+                power: None, gcn_powertune: true, throttler_policy: None, debug_overrides: None, dfll_curve: None,
+                legacy_curve: Some(MptLegacyCurveLayout {
+                    load_line_gfx_off: None, load_line_soc_off: None, ulv_offset_soc_off: None, ulv_offset_gfx_off: None,
+                    ulv_vmin_gfx_off: None, ulv_vmin_soc_off: None,
+                    gcn_ulv_offset_off: Some(offset_of!(crate::pptable_vega::AtomVega10PowerPlayTable, ulv_voltage_offset)),
+                }),
+            },
+            Self::Polaris => MptArchLayout {
+                power: None, gcn_powertune: true, throttler_policy: None, debug_overrides: None, dfll_curve: None,
+                legacy_curve: Some(MptLegacyCurveLayout {
+                    load_line_gfx_off: None, load_line_soc_off: None, ulv_offset_soc_off: None, ulv_offset_gfx_off: None,
+                    ulv_vmin_gfx_off: None, ulv_vmin_soc_off: None,
+                    gcn_ulv_offset_off: Some(offset_of!(crate::pptable_polaris::AtomPolarisPowerPlayTable, ulv_voltage_offset)),
+                }),
+            },
+            Self::Unknown => MptArchLayout { power: None, gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None, legacy_curve: None },
         }
     }
 

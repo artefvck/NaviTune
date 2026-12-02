@@ -118,11 +118,119 @@ impl PowerPlayApp {
             .show(ctx, |ui| {
                 if self.raw_buffer.is_empty() { ui.label("No table loaded."); return; }
                 let Some(dfll) = mpt.dfll_curve else {
-                    ui.colored_label(
-                        egui::Color32::from_rgb(235, 190, 95),
-                        format!("Detailed DFLL PerPartDroop, BtcGb, AgingGb & VC BTC parameters are not present in {} ({}).", arch.label(), arch.smu_generation()),
-                    );
-                    if ui.button("OK").clicked() { open = false; }
+                    if let Some(leg) = mpt.legacy_curve {
+                        let read_u16 = |buf: &[u8], o: usize| -> i32 {
+                            if o + 2 <= buf.len() { u16::from_le_bytes([buf[o], buf[o + 1]]) as i32 } else { 0 }
+                        };
+                        let read_i16 = |buf: &[u8], o: usize| -> i32 {
+                            if o + 2 <= buf.len() { i16::from_le_bytes([buf[o], buf[o + 1]]) as i32 } else { 0 }
+                        };
+                        let write_u16 = |buf: &mut Vec<u8>, o: usize, v: i32| {
+                            if o + 2 <= buf.len() { buf[o..o + 2].copy_from_slice(&(v.clamp(0, 65535) as u16).to_le_bytes()); }
+                        };
+                        let write_i16 = |buf: &mut Vec<u8>, o: usize, v: i32| {
+                            if o + 2 <= buf.len() { buf[o..o + 2].copy_from_slice(&(v.clamp(-32768, 32767) as i16).to_le_bytes()); }
+                        };
+                        let mut leg_dirty = false;
+                        ui.columns(2, |cols| {
+                            draw_card(&mut cols[0], "Load Line & ULV Parameters", |ui| {
+                                if let Some(off) = leg.load_line_gfx_off {
+                                    let mut v = read_u16(&self.raw_buffer, off);
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut v).range(0..=10000)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, v); leg_dirty = true;
+                                        }
+                                        ui.label("LoadLineSlope GFX").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.load_line_soc_off {
+                                    let mut v = read_u16(&self.raw_buffer, off);
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut v).range(0..=10000)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, v); leg_dirty = true;
+                                        }
+                                        ui.label("LoadLineSlope Soc").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.ulv_offset_gfx_off {
+                                    let mut mv = read_i16(&self.raw_buffer, off) / 4;
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut mv).range(-500..=500)).changed() {
+                                            write_i16(&mut self.raw_buffer, off, mv * 4); leg_dirty = true;
+                                        }
+                                        ui.label("ULV Offset GFX (mV)").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.ulv_offset_soc_off {
+                                    let mut mv = read_i16(&self.raw_buffer, off) / 4;
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut mv).range(-500..=500)).changed() {
+                                            write_i16(&mut self.raw_buffer, off, mv * 4); leg_dirty = true;
+                                        }
+                                        ui.label("ULV Offset Soc (mV)").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.ulv_vmin_gfx_off {
+                                    let mut mv = read_u16(&self.raw_buffer, off) / 4;
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut mv).range(0..=1500)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, mv * 4); leg_dirty = true;
+                                        }
+                                        ui.label("ULV Vmin GFX (mV)").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.ulv_vmin_soc_off {
+                                    let mut mv = read_u16(&self.raw_buffer, off) / 4;
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut mv).range(0..=1500)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, mv * 4); leg_dirty = true;
+                                        }
+                                        ui.label("ULV Vmin Soc (mV)").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                                if let Some(off) = leg.gcn_ulv_offset_off {
+                                    let mut mv = read_u16(&self.raw_buffer, off);
+                                    ui.horizontal(|ui| {
+                                        if ui.add_sized([80.0, 20.0], egui::DragValue::new(&mut mv).range(0..=500)).changed() {
+                                            write_u16(&mut self.raw_buffer, off, mv); leg_dirty = true;
+                                        }
+                                        ui.label("ULV Voltage Offset (mV)").on_hover_text(format!("0x{:03X}", off));
+                                    });
+                                }
+                            });
+                            draw_card(&mut cols[1], "AVFS Static Offset (GHz->V)", |ui| {
+                                if arch.has_vid_and_voltage_offset() {
+                                    let mut avfs_chg = false;
+                                    egui::Grid::new("mpt_leg_avfs_grid").spacing([8.0, 4.0]).show(ui, |ui| {
+                                        ui.strong("GFX"); ui.strong("Soc"); ui.end_row();
+                                        for (lbl, arr) in [("a", &mut self.static_off_a), ("b", &mut self.static_off_b), ("c", &mut self.static_off_c)] {
+                                            for v_ref in arr.iter_mut() {
+                                                ui.horizontal(|ui| {
+                                                    if ui.add_sized([80.0, 19.0], egui::DragValue::new(v_ref).speed(0.001).fixed_decimals(6)).changed() {
+                                                        avfs_chg = true;
+                                                    }
+                                                    ui.label(lbl);
+                                                });
+                                            }
+                                            ui.end_row();
+                                        }
+                                    });
+                                    if avfs_chg { self.sync_fields_to_buffer(); }
+                                } else {
+                                    ui.weak(format!("Not present in {} ({}).", arch.label(), arch.smu_generation()));
+                                }
+                            });
+                        });
+                        if leg_dirty { self.sync_raw_to_app_fields(); }
+                    } else {
+                        ui.weak(format!("No extended curve parameters in {} ({}).", arch.label(), arch.smu_generation()));
+                    }
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add_sized([76.0, 24.0], egui::Button::new("OK")).clicked() { open = false; }
+                        });
+                    });
                     return;
                 };
 
