@@ -1,8 +1,8 @@
 # Vega PowerPlayTable Layout (`SMU 9.0` `rev 0x08` & `SMU 11.0` `rev 0x0B`)
 
-Verified directly against `src/arch/vega.rs` (`AtomVega10PowerPlayTable` `rev 0x08` & `AtomVega20PowerPlayTable` `rev 0x0B` `1,924 B` / `1,534 B` compact VBIOS) and factory VBIOS images (`Vega10RadeonPro.238574.rom`, `Vega20RadeonPro.251497.rom`).
+Verified directly against `src/arch/vega.rs` (`AtomVega10PowerPlayTable` `rev 0x08` + `AtomVega10PowerTuneV2/V3` & `AtomVega20PowerPlayTable` `rev 0x0B` `1,730 B` full / `1,534 B` compact VBIOS, embedding `Vega20Smu11PPTable` `1,256 B` @ `0x1DA`) and factory VBIOS images (`Vega10RadeonPro.238574.rom`, `Vega20RadeonPro.251497.rom`).
 
-- **Structs**: `AtomVega10PowerPlayTable` (`rev 0x08`) & `AtomVega20PowerPlayTable` (`1,924 bytes` full / `1,534 bytes` padded slice)
+- **Structs**: `AtomVega10PowerPlayTable` (`rev 0x08`, `512 B` header + `AtomVega10PowerTuneV2/V3` & `AtomVega10HardLimitRecord`) & `AtomVega20PowerPlayTable` (`rev 0x0B`, `1,730 B` full / `1,534 B` compact VBIOS slice, embedding `Vega20Smu11PPTable` `1,256 B` at `0x1DA`)
 - **Architecture Notes**:
   - **Vega 10 (`PptArch::Vega10`)**: Uses 32-bit `ulPlatformCaps` (`0x013`), SCLK/MCLK/SOCCLK DPM dependency tables, VDDC Lookup Table (`0x03E`), PowerTune (`0x042`), Hard Limit (`0x048`), and `ATOM_Vega10_Fan_Table` (`rev 10+`).
   - **Vega 20 (`PptArch::Vega20`)**: Uses 64-bit `features_to_run` (`0x115`) + `od_feature_flags[0..16]` (`0x09B`), supports padded `< 1924 B` VBIOS slices safely without overwriting trailing ROM bytes, and hides RDNA-only cards (`ULV Voltage`, `V/F Curve`, `Voltage Offset`, `DCBTC`, `Power Modes`, `Thermal Vmin`, `PCIe & Link Clocks`).

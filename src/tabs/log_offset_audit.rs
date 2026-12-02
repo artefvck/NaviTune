@@ -55,27 +55,29 @@ impl PowerPlayApp {
                 }
             }
             PptArch::Vega20 => {
-                use crate::arch::vega::AtomVega20PowerPlayTable;
+                use crate::arch::vega::{AtomVega20OverDrive8Record, AtomVega20PowerPlayTable, Vega20Smu11PPTable};
+                let od_max = std::mem::offset_of!(AtomVega20PowerPlayTable, overdrive8_table) + std::mem::offset_of!(AtomVega20OverDrive8Record, od_settings_max);
+                let smc = std::mem::offset_of!(AtomVega20PowerPlayTable, smc_pp_table);
                 if let Some(st) = VegaParsedState::parse(buf, frev) {
-                    push("Max Power Limit (W)", std::mem::offset_of!(AtomVega20PowerPlayTable, socket_power_limit_ac), "u16", self.power_limit_w, st.power_limit_w);
-                    push("TDC GFX Limit (A)", std::mem::offset_of!(AtomVega20PowerPlayTable, tdc_limit_gfx), "u16", self.tdc_gfx, st.tdc_gfx);
-                    push("TDC SoC Limit (A)", std::mem::offset_of!(AtomVega20PowerPlayTable, tdc_limit_soc), "u16", self.tdc_soc, st.tdc_soc);
-                    push("OD Max GFX Clock (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max), "u32", self.oc_gfx_clock[1], st.oc_gfx_clock[1]);
-                    push("OD Max Mem Clock (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max) + 4, "u32", self.oc_mem_clock[1], st.oc_mem_clock[1]);
-                    push("GFX Voltage Min (mV)", std::mem::offset_of!(AtomVega20PowerPlayTable, min_voltage_gfx), "u32", self.volt_gfx[0], st.volt_gfx[0]);
-                    push("GFX Voltage Max (mV)", std::mem::offset_of!(AtomVega20PowerPlayTable, max_voltage_gfx), "u32", self.volt_gfx[1], st.volt_gfx[1]);
-                    push("GFX Clock Min (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, freq_table_gfx), "u16", self.freq_gfx[0], st.freq_gfx[0]);
-                    push("GFX Clock Max (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, freq_table_gfx) + 14 * 2, "u16", self.freq_gfx[1], st.freq_gfx[1]);
-                    push("UCLK DPM0 (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, freq_table_uclk), "u16", self.mem_dpm_freq[0][0], st.mem_dpm_freq[0][0]);
-                    push("UCLK DPM3 (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, freq_table_uclk) + 3 * 2, "u16", self.mem_dpm_freq[3][0], st.mem_dpm_freq[3][0]);
-                    push("Fan Acoustic Limit (RPM)", std::mem::offset_of!(AtomVega20PowerPlayTable, fan_acoustic_limit_rpm), "u16", self.fan_acoustic_limit, st.fan_acoustic_limit);
-                    push("Fan Throttling (RPM)", std::mem::offset_of!(AtomVega20PowerPlayTable, fan_throttling_rpm), "u16", self.fan_throttling_rpm, st.fan_throttling_rpm);
-                    push("Fan Max RPM (RPM)", std::mem::offset_of!(AtomVega20PowerPlayTable, fan_maximum_rpm), "u16", self.fan_max_rpm, st.fan_max_rpm);
+                    push("Max Power Limit (W)", smc + std::mem::offset_of!(Vega20Smu11PPTable, socket_power_limit_ac0), "u16", self.power_limit_w, st.power_limit_w);
+                    push("TDC GFX Limit (A)", smc + std::mem::offset_of!(Vega20Smu11PPTable, tdc_limit_gfx), "u16", self.tdc_gfx, st.tdc_gfx);
+                    push("TDC SoC Limit (A)", smc + std::mem::offset_of!(Vega20Smu11PPTable, tdc_limit_soc), "u16", self.tdc_soc, st.tdc_soc);
+                    push("OD Max GFX Clock (MHz)", od_max, "u32", self.oc_gfx_clock[1], st.oc_gfx_clock[1]);
+                    push("OD Max Mem Clock (MHz)", od_max + 4, "u32", self.oc_mem_clock[1], st.oc_mem_clock[1]);
+                    push("GFX Voltage Min (mV)", smc + std::mem::offset_of!(Vega20Smu11PPTable, min_voltage_gfx), "u16", self.volt_gfx[0], st.volt_gfx[0]);
+                    push("GFX Voltage Max (mV)", smc + std::mem::offset_of!(Vega20Smu11PPTable, max_voltage_gfx), "u16", self.volt_gfx[1], st.volt_gfx[1]);
+                    push("GFX Clock Min (MHz)", smc + std::mem::offset_of!(Vega20Smu11PPTable, freq_table_gfx), "u16", self.freq_gfx[0], st.freq_gfx[0]);
+                    push("GFX Clock Max (MHz)", smc + std::mem::offset_of!(Vega20Smu11PPTable, freq_table_gfx) + 14 * 2, "u16", self.freq_gfx[1], st.freq_gfx[1]);
+                    push("UCLK DPM0 (MHz)", smc + std::mem::offset_of!(Vega20Smu11PPTable, freq_table_uclk), "u16", self.mem_dpm_freq[0][0], st.mem_dpm_freq[0][0]);
+                    push("UCLK DPM3 (MHz)", smc + std::mem::offset_of!(Vega20Smu11PPTable, freq_table_uclk) + 3 * 2, "u16", self.mem_dpm_freq[3][0], st.mem_dpm_freq[3][0]);
+                    push("Fan Acoustic Limit (RPM)", smc + std::mem::offset_of!(Vega20Smu11PPTable, fan_acoustic_limit_rpm), "u16", self.fan_acoustic_limit, st.fan_acoustic_limit);
+                    push("Fan Throttling (RPM)", smc + std::mem::offset_of!(Vega20Smu11PPTable, fan_throttling_rpm), "u16", self.fan_throttling_rpm, st.fan_throttling_rpm);
+                    push("Fan Max RPM (RPM)", smc + std::mem::offset_of!(Vega20Smu11PPTable, fan_maximum_rpm), "u16", self.fan_max_rpm, st.fan_max_rpm);
                 } else {
-                    push("OD Max GFX Clock (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max), "u32", self.oc_gfx_clock[1], u32_at(std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max)));
-                    push("OD Max Mem Clock (MHz)", std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max) + 4, "u32", self.oc_mem_clock[1], u32_at(std::mem::offset_of!(AtomVega20PowerPlayTable, od_settings_max) + 4));
-                    push("GFX Voltage Min (mV)", std::mem::offset_of!(AtomVega20PowerPlayTable, min_voltage_gfx), "u32", self.volt_gfx[0], u32_at(std::mem::offset_of!(AtomVega20PowerPlayTable, min_voltage_gfx)));
-                    push("GFX Voltage Max (mV)", std::mem::offset_of!(AtomVega20PowerPlayTable, max_voltage_gfx), "u32", self.volt_gfx[1], u32_at(std::mem::offset_of!(AtomVega20PowerPlayTable, max_voltage_gfx)));
+                    push("OD Max GFX Clock (MHz)", od_max, "u32", self.oc_gfx_clock[1], u32_at(od_max));
+                    push("OD Max Mem Clock (MHz)", od_max + 4, "u32", self.oc_mem_clock[1], u32_at(od_max + 4));
+                    push("GFX Voltage Min (mV)", smc + std::mem::offset_of!(Vega20Smu11PPTable, min_voltage_gfx), "u16 / 4", self.volt_gfx[0], u16_at(smc + std::mem::offset_of!(Vega20Smu11PPTable, min_voltage_gfx)) / 4);
+                    push("GFX Voltage Max (mV)", smc + std::mem::offset_of!(Vega20Smu11PPTable, max_voltage_gfx), "u16 / 4", self.volt_gfx[1], u16_at(smc + std::mem::offset_of!(Vega20Smu11PPTable, max_voltage_gfx)) / 4);
                 }
             }
             PptArch::Rdna1 => {

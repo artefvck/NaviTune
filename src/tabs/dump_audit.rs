@@ -197,7 +197,8 @@ impl PowerPlayApp {
         out.push_str(&format!("Table Struct     : {} ({}, default {} B)\n", arch.table_struct_name(), arch.smu_generation(), arch.default_table_size()));
         out.push_str(&format!("Encoded Size     : {} bytes\n", self.raw_buffer.len()));
         if let Some(v20) = crate::pptable_vega::AtomVega20PowerPlayTable::from_bytes(&self.raw_buffer) {
-            out.push_str(&format!("Vega 20 Offsets  : PPT0={}W (0x11D), TDC={}/{}A (0x13D), GFX_V={}..{}mV (0x159)\n", {v20.socket_power_limit_ac[0]}, {v20.tdc_limit_gfx}, {v20.tdc_limit_soc}, {v20.min_voltage_gfx}/4, {v20.max_voltage_gfx}/4));
+            let smc = &v20.smc_pp_table;
+            out.push_str(&format!("Vega 20 Offsets  : PPT0={}W (0x1E6), TDC={}/{}A (0x1FA), GFX_V={}..{}mV (0x222)\n", {smc.socket_power_limit_ac0}, {smc.tdc_limit_gfx}, {smc.tdc_limit_soc}, {smc.min_voltage_gfx}/4, {smc.max_voltage_gfx}/4));
         } else if let Some(pol) = crate::pptable_polaris::AtomPolarisPowerPlayTable::from_bytes(&self.raw_buffer) {
             out.push_str(&format!("Polaris Offsets  : OD_GFX={}MHz (0x017), OD_MEM={}MHz (0x01B), FanOff=0x{:03X}, HardLimOff=0x{:03X}\n", {pol.max_od_engine_clock}/100, {pol.max_od_memory_clock}/100, {pol.fan_table_offset}, {pol.hard_limit_table_offset}));
         } else if let Some(v10) = crate::pptable_vega::AtomVega10PowerPlayTable::from_bytes(&self.raw_buffer) {
