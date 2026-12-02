@@ -23,7 +23,7 @@ Verified directly against `target/Vega10RadeonPro.238574.rom` (`262,144 B` VBIOS
 | `0x000` | `0x000592` | `AtomCommonTableHeader` | `size = 654 B`, `rev = 0x08.01.00` |
 | `0x013` | `0x0005A5` | `ulPlatformCaps` | `0x00000000` (locked read-only in UI) |
 | `0x017` / `0x01B` | `0x0005A9` / `0x0005AD` | `max_od_engine_clock` / `max_od_memory_clock` | `1200 MHz` GFX / `900 MHz` HBM2 |
-| `0x01F` | `0x0005B1` | `power_control_limit` | `0%` OverDrive power ceiling |
+| `0x01F` | `0x0005B1` | `power_control_limit` | `8%` OverDrive power ceiling |
 | `0x03A` / `0x038` | — | `gfxclk_dep_table` / `socclk_dep_table` | `852..1200 MHz` GFX / `167..600 MHz` SoC |
 | `0x03C` | — | `mclk_dep_table` (`DPM 0..3`) | `[600, 900, 900, 900] MHz` HBM2 |
 | `0x03E` (`vddc_off` LUT Max) | `0x004F94` (`0x4A02`) | `volt_gfx` (`Vmin / Vmax`) | `800 mV` .. `1000 mV` |
@@ -53,7 +53,7 @@ Verified directly against `target/Vega20RadeonPro.251497.rom` (`58,368 B` VBIOS 
 | `0x000` | `0x0CD08` | `AtomCommonTableHeader` | `size = 1534 B`, `rev = 0x0B.00` |
 | `0x016` | `0x0CD1E` | `BoostPowerLimit / MaxCurrent` | `160 W`, `160 A` GFX, `160 A` SoC |
 | `0x027` | `0x0CD2F` | `od_settings_max` (`GFX / Mem`) | `1700 MHz` GFX, `1100 MHz` HBM2 |
-| `0x03B` | `0x0CD43` | `od_settings_max` (`GFX Vmin / Vmax`) | `800 mV` .. `1100 mV` (`1200 mV` ceiling) |
+| `0x03B` | `0x0CD43` | `od_settings_max` (`GFX Vmin / Vmax`) | `800 mV` .. `1050 mV` (`1200 mV` ceiling) |
 | `0x04F` | `0x0CD57` | `od_settings_max` (`GFX Min`) | `810 MHz` |
 | `0x33A` | `0x0D042` | `freq_table_gfx[0..7]` | `[300, 500, 800, 1100, 1300, 1500, 1600, 1700] MHz` |
 | `0x38A` | `0x0D092` | `freq_table_uclk[0..3]` | `[300, 400, 500, 600] MHz` |
