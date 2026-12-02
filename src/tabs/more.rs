@@ -280,9 +280,9 @@ impl PowerPlayApp {
 
                         draw_card(&mut cols[0], "BtcGb Override (GHz->V)", |ui| {
                             egui::Grid::new("mpt_btcgb_grid").spacing([4.0, 4.0]).show(ui, |ui| {
-                                ui.strong("dBtcGbGfxPll").on_hover_text("dBtcGbGfxPll (0x772)");
-                                ui.strong("dBtcGbGfxDfll").on_hover_text("dBtcGbGfxDfll (0x77E)");
-                                ui.strong("dBtcGbSoc").on_hover_text("dBtcGbSoc (0x78A)");
+                                ui.strong("dBtcGbGfxPll").on_hover_text(format!("dBtcGbGfxPll (0x{:03X})", dfll.dbtc_gb_bases[0]));
+                                ui.strong("dBtcGbGfxDfll").on_hover_text(format!("dBtcGbGfxDfll (0x{:03X})", dfll.dbtc_gb_bases[1]));
+                                ui.strong("dBtcGbSoc").on_hover_text(format!("dBtcGbSoc (0x{:03X})", dfll.dbtc_gb_bases[2]));
                                 ui.end_row();
                                 for (coeff_i, suffix) in [(0usize, "a"), (1, "b"), (2, "c")] {
                                     for base in dfll.dbtc_gb_bases {
