@@ -251,7 +251,7 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ("Curve", "aging_gb_table_freq / volt", 0x782, 40, format!("F[0..4]=[{:.2}..{:.2}]GHz, V[0..4]=[{:.4}..{:.4}]V", f32::from_le_bytes([b[0x782], b[0x783], b[0x784], b[0x785]]), f32::from_le_bytes([b[0x792], b[0x793], b[0x794], b[0x795]]), f32::from_le_bytes([b[0x796], b[0x797], b[0x798], b[0x799]]), f32::from_le_bytes([b[0x7A6], b[0x7A7], b[0x7A8], b[0x7A9]]))),
         ("Curve", "static_volt_offset_gfx / soc", 0x7AA, 24, format!("GFX a={:.6}, b={:.6}, c={:.6}", {t.static_volt_offset_gfx.a}, {t.static_volt_offset_gfx.b}, {t.static_volt_offset_gfx.c})),
         ("DcBtc", "dctol / dcbtc_max / gb", off("dctol"), 20, format!("DcTol={}/{} | Max={}/{} mV | GB={}/{} mV", {t.dctol_gfx}, {t.dctol_soc}, {t.dcbtc_max_gfx}/4, {t.dcbtc_max_soc}/4, {t.dcbtc_gb_gfx}/4, {t.dcbtc_gb_soc}/4)),
-        ("Curve", "vc_btc_params (en, model, vmin)", 0x80E, 24, format!("En={}, Model={}, VminT0={}mV", b[0x80E], b[0x80F], u16::from_le_bytes([b[0x810], b[0x811]])/4)),
+        ("Curve", "vc_btc_params (model, en, vmin)", 0x80E, 24, format!("Model={}, En={}, VminT0={}mV", b[0x80E], b[0x80F], u16::from_le_bytes([b[0x810], b[0x811]])/4)),
         ("SMU", "debug_overrides (u32)", 0x826, 4, { let m = u32::from_le_bytes([b[0x826], b[0x827], b[0x828], b[0x829]]); format!("0x{:08X} ({}/15 active)", m, (m & 0x7FFF).count_ones()) }),
     ]))
 }
