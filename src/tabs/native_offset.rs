@@ -118,33 +118,34 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ]));
     }
     if let Some(v20) = crate::pptable_vega::AtomVega20PowerPlayTable::from_bytes(b) {
-        let od_max = { v20.od_settings_max };
-        let od_min = { v20.od_settings_min };
-        let od_flags = { v20.od_feature_flags };
-        let ppt_ac = { v20.socket_power_limit_ac };
-        let ft_gfx = { v20.freq_table_gfx };
-        let ft_soc = { v20.freq_table_socclk };
-        let ft_uclk = { v20.freq_table_uclk };
-        let ft_fclk = { v20.freq_table_fclk };
-        let tl = { v20.temp_limit };
-        return Some(("Vega 20 (0x0B)", vec![
+        let smc = &v20.smc_pp_table;
+        let od_max = { v20.overdrive8_table.od_settings_max };
+        let od_min = { v20.overdrive8_table.od_settings_min };
+        let od_flags: [u8; 16] = v20.overdrive8_table.od_feature_capabilities[..16].try_into().unwrap_or([0; 16]);
+        let ppt_ac = [smc.socket_power_limit_ac0, smc.socket_power_limit_ac1, smc.socket_power_limit_ac2, smc.socket_power_limit_ac3];
+        let ft_gfx = { smc.freq_table_gfx };
+        let ft_soc = { smc.freq_table_socclk };
+        let ft_uclk = { smc.freq_table_uclk };
+        let ft_fclk = { smc.freq_table_fclk };
+        let tl = [smc.tedge_limit, smc.thotspot_limit, smc.thbm_limit, smc.tvr_gfx_limit, smc.tvr_mem_limit, smc.tliquid1_limit, smc.tliquid2_limit];
+        let f64_mask = (smc.features_to_run[0] as u64) | ((smc.features_to_run[1] as u64) << 32);
+        return Some(("Vega 20 (0x0B · SMU 11.0)", vec![
             ("Header", "AtomCommonTableHeader", 0x000, 5, format!("size={}, rev=0x{:02X}.{:02X}.{:02X}", hdr_sz, frev, crev, trev)),
-            ("OD8", "od_settings_max[0..4]", 0x055, 16, format!("GFX={}, Mem={}, Pwr=+{}%, Fan={}", od_max[0], od_max[1], od_max[2], od_max[3])),
-            ("OD8", "od_settings_min[0..4]", 0x0A9, 16, format!("GFX={}, Mem={}, Pwr=-{}%, Fan={}", od_min[0], od_min[1], od_min[2], od_min[3])),
-            ("OD8", "od_feature_flags[0..16]", 0x101, 16, format!("{:?}", od_flags)),
-            ("SMU", "features_to_run (u64)", 0x115, 8, format!("0x{:016X}", {v20.features_to_run})),
-            ("Power", "socket_power_limit_ac[0..3]", 0x11D, 8, format!("{:?} W", ppt_ac)),
-            ("Power", "tdc_limit_gfx / soc", 0x13D, 4, format!("{} A / {} A", {v20.tdc_limit_gfx}, {v20.tdc_limit_soc})),
-            ("Memory", "vddci_max / mvdd_max", 0x145, 4, format!("{} / {} mV", {v20.vddci_max}/4, {v20.mvdd_max}/4)),
-            ("Voltage", "min_voltage_ulv_gfx / soc", 0x155, 4, format!("GFX={}mV, Soc={}mV", {v20.min_voltage_ulv_gfx}/4, {v20.min_voltage_ulv_soc}/4)),
-            ("Voltage", "GFX / Soc Vmin..Vmax", 0x159, 8, format!("GFX={}..{}mV, Soc={}..{}mV", {v20.min_voltage_gfx}/4, {v20.max_voltage_gfx}/4, {v20.min_voltage_soc}/4, {v20.max_voltage_soc}/4)),
-            ("Clocks", "freq_table_gfx[0..15]", 0x165, 32, format!("{}..{} MHz", ft_gfx[0], ft_gfx[15])),
-            ("Clocks", "freq_table_socclk[0..7]", 0x1A5, 16, format!("{}..{} MHz", ft_soc[0], ft_soc[7])),
-            ("Clocks", "freq_table_uclk[0..3]", 0x1B5, 8, format!("{:?} MHz", ft_uclk)),
-            ("Clocks", "freq_table_fclk[0..7]", 0x1FD, 16, format!("{}..{} MHz", ft_fclk[0], ft_fclk[7])),
-            ("Thermal", "temp_limit[0..7]", 0x655, 14, format!("{:?} °C", tl)),
-            ("Fan", "fan_stop_temp / fan_start_temp", 0x663, 4, format!("Stop={}°C, Start={}°C", {v20.fan_stop_temp}, {v20.fan_start_temp})),
-            ("Fan", "fan_pwm_min..zero_rpm", 0x675, 14, format!("PWM={}%, MaxRPM={}, Tgt={}°C, ZeroRPM={}", {v20.fan_pwm_min}, {v20.fan_maximum_rpm}, {v20.fan_target_temperature}, v20.fan_zero_rpm_enable)),
+            ("OD8", "od_feature_capabilities[0..16]", 0x0AC, 16, format!("{:?}", od_flags)),
+            ("OD8", "od_settings_max[0..4]", 0x0D0, 16, format!("GFX={}, Mem={}, Pwr=+{}%, Fan={}", od_max[0], od_max[1], od_max[2], od_max[3])),
+            ("OD8", "od_settings_min[0..4]", 0x150, 16, format!("GFX={}, Mem={}, Pwr=-{}%, Fan={}", od_min[0], od_min[1], od_min[2], od_min[3])),
+            ("SMU", "features_to_run (u64)", 0x1BC, 8, format!("0x{:016X}", f64_mask)),
+            ("Power", "socket_power_limit_ac0..3", 0x1C4, 16, format!("{:?} W", ppt_ac)),
+            ("Power", "tdc_limit_gfx / soc", 0x1D8, 8, format!("{} A / {} A", {smc.tdc_limit_gfx}, {smc.tdc_limit_soc})),
+            ("Thermal", "tedge..tliquid2_limit", 0x1E0, 16, format!("{:?} °C", tl)),
+            ("Voltage", "GFX / Soc Vmin..Vmax", 0x200, 8, format!("GFX={}..{}mV, Soc={}..{}mV", {smc.min_voltage_gfx}/4, {smc.max_voltage_gfx}/4, {smc.min_voltage_soc}/4, {smc.max_voltage_soc}/4)),
+            ("Clocks", "freq_table_gfx[0..15]", 0x314, 32, format!("{}..{} MHz", ft_gfx[0], ft_gfx[15])),
+            ("Clocks", "freq_table_socclk[0..7]", 0x364, 16, format!("{}..{} MHz", ft_soc[0], ft_soc[7])),
+            ("Clocks", "freq_table_uclk[0..3]", 0x374, 8, format!("{:?} MHz", ft_uclk)),
+            ("Clocks", "freq_table_fclk[0..7]", 0x37C, 16, format!("{}..{} MHz", ft_fclk[0], ft_fclk[7])),
+            ("Fan", "fan_stop_temp / fan_start_temp", 0x460, 4, format!("Stop={}°C, Start={}°C", {smc.fan_stop_temp}, {smc.fan_start_temp})),
+            ("Fan", "fan_pwm_min..zero_rpm", 0x472, 14, format!("PWM={}%, MaxRPM={}, Tgt={}°C, ZeroRPM={}", {smc.fan_pwm_min}, {smc.fan_maximum_rpm}, {smc.fan_target_temperature}, smc.fan_zero_rpm_enable)),
+            ("Voltage", "min_voltage_ulv_gfx / soc", 0x5FC, 4, format!("GFX={}mV, Soc={}mV", {smc.min_voltage_ulv_gfx}/4, {smc.min_voltage_ulv_soc}/4)),
         ]));
     }
     if let Some(v10) = crate::pptable_vega::AtomVega10PowerPlayTable::from_bytes(b) {

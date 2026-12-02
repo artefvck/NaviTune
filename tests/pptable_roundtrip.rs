@@ -190,10 +190,10 @@ fn test_vega10_and_vega20_roundtrip() {
     v20[2] = 0x0B;
     v20[3] = 1;
     let t20 = pptable_vega::AtomVega20PowerPlayTable::from_bytes_mut(&mut v20).expect("valid Vega20");
-    t20.socket_power_limit_ac[0] = 295;
-    t20.tdc_limit_gfx = 260;
-    t20.min_voltage_gfx = 3000;
-    t20.max_voltage_gfx = 4600;
+    t20.smc_pp_table.socket_power_limit_ac0 = 295;
+    t20.smc_pp_table.tdc_limit_gfx = 260;
+    t20.smc_pp_table.min_voltage_gfx = 3000;
+    t20.smc_pp_table.max_voltage_gfx = 4600;
     assert_eq!(pptable_rdna1::PptArch::detect(&v20), pptable_rdna1::PptArch::Vega20);
     let reg_v20 = export_formats::format_reg_ppt(&v20);
     assert_eq!(import_formats::parse_reg_ppt(reg_v20.as_bytes()).expect("parse v20 reg"), v20);
@@ -555,9 +555,10 @@ fn test_thermal_limits_verification_all_six() {
     v20[0..2].copy_from_slice(&1924u16.to_le_bytes());
     v20[2] = 0x0B;
     let mut t20 = pptable_vega::AtomVega20PowerPlayTable::from_bytes_padded(&v20).unwrap();
-    t20.temp_limit = [100, 110, 105, 115, 115, 115, 115];
+    t20.smc_pp_table.tedge_limit = 100;
+    t20.smc_pp_table.thotspot_limit = 110;
     t20.write_back_to_slice(&mut v20);
-    assert_eq!({ pptable_vega::AtomVega20PowerPlayTable::from_bytes_padded(&v20).unwrap().temp_limit[1] }, 110);
+    assert_eq!({ pptable_vega::AtomVega20PowerPlayTable::from_bytes_padded(&v20).unwrap().smc_pp_table.thotspot_limit }, 110);
 
     let mut r2 = vec![0u8; 2470];
     r2[0..2].copy_from_slice(&2470u16.to_le_bytes());

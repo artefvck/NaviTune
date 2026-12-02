@@ -1051,24 +1051,29 @@ impl PptArch {
                     }
                 }
             }
-            Self::Vega20 if buf.len() >= 1924 => MptArchLayout {
-                power: Some(MptPowerLayout {
-                    ppt_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac), ppt_count: 4,
-                    ppt_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, socket_power_limit_ac_tau)),
-                    tdc_base: offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx),
-                    tdc_tau_base: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, tdc_limit_gfx) + 4),
-                }),
-                gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None,
-                legacy_curve: Some(MptLegacyCurveLayout {
-                    load_line_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, load_line_slope_gfx)),
-                    load_line_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, load_line_slope_soc)),
-                    ulv_offset_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, ulv_voltage_offset_soc)),
-                    ulv_offset_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, ulv_voltage_offset_gfx)),
-                    ulv_vmin_gfx_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, min_voltage_ulv_gfx)),
-                    ulv_vmin_soc_off: Some(offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, min_voltage_ulv_soc)),
-                    gcn_ulv_offset_off: None,
-                }),
-            },
+            Self::Vega20 if buf.len() >= 1924 => {
+                let smc = offset_of!(crate::pptable_vega::AtomVega20PowerPlayTable, smc_pp_table);
+                MptArchLayout {
+                    power: Some(MptPowerLayout {
+                        ppt_base: smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, socket_power_limit_ac0), ppt_count: 4,
+                        ppt_tau_base: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, socket_power_limit_ac0_tau)),
+                        tdc_base: smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, tdc_limit_gfx),
+                        tdc_tau_base: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, tdc_limit_gfx_tau)),
+                    }),
+                    gcn_powertune: false, throttler_policy: None,
+                    debug_overrides: Some((smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, debug_overrides), 0x7FFF)),
+                    dfll_curve: None,
+                    legacy_curve: Some(MptLegacyCurveLayout {
+                        load_line_gfx_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, load_line_resistance_gfx)),
+                        load_line_soc_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, load_line_resistance_soc)),
+                        ulv_offset_soc_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, ulv_voltage_offset_soc)),
+                        ulv_offset_gfx_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, ulv_voltage_offset_gfx)),
+                        ulv_vmin_gfx_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, min_voltage_ulv_gfx)),
+                        ulv_vmin_soc_off: Some(smc + offset_of!(crate::pptable_vega::Vega20Smu11PPTable, min_voltage_ulv_soc)),
+                        gcn_ulv_offset_off: None,
+                    }),
+                }
+            }
             Self::Vega20 => MptArchLayout {
                 power: Some(MptPowerLayout { ppt_base: 0x016, ppt_count: 1, ppt_tau_base: None, tdc_base: 0x018, tdc_tau_base: None }),
                 gcn_powertune: false, throttler_policy: None, debug_overrides: None, dfll_curve: None, legacy_curve: None,

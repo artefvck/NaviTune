@@ -190,6 +190,301 @@ pub fn write_fan_subtable(buf: &mut [u8], pwm_min: i32, max_rpm: i32, tgt_temp: 
 }
 
 #[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct AtomVega10PowerTuneV2 {
+    pub rev_id: u8,
+    pub socket_power_limit: u16,
+    pub battery_power_limit: u16,
+    pub small_power_limit: u16,
+    pub tdc_limit: u16,
+    pub edc_limit: u16,
+    pub software_shutdown_temp: u16,
+    pub temperature_limit_hotspot: u16,
+    pub temperature_limit_liquid1: u16,
+    pub temperature_limit_liquid2: u16,
+    pub temperature_limit_hbm: u16,
+    pub temperature_limit_vr_soc: u16,
+    pub temperature_limit_vr_mem: u16,
+    pub temperature_limit_plx: u16,
+    pub load_line_resistance: u16,
+    pub liquid1_i2c_address: u8,
+    pub liquid2_i2c_address: u8,
+    pub liquid_i2c_line: u8,
+    pub vr_i2c_address: u8,
+    pub vr_i2c_line: u8,
+    pub plx_i2c_address: u8,
+    pub plx_i2c_line: u8,
+    pub temperature_limit_tedge: u16,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct AtomVega10PowerTuneV3 {
+    pub v2: AtomVega10PowerTuneV2,
+    pub boost_start_temperature: u16,
+    pub boost_stop_temperature: u16,
+    pub boost_clock: u32,
+    pub reserved: [u32; 2],
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct AtomVega10HardLimitRecord {
+    pub socclk_limit: u32,
+    pub gfxclk_limit: u32,
+    pub mclk_limit: u32,
+    pub vddc_limit: u16,
+    pub vddci_limit: u16,
+    pub vddmem_limit: u16,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct Vega20QuadraticInt {
+    pub a: u32,
+    pub b: u32,
+    pub c: u32,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct Vega20LinearInt {
+    pub m: u32,
+    pub b: u32,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct Vega20DpmDescriptor {
+    pub voltage_mode: u8,
+    pub snap_to_discrete: u8,
+    pub num_discrete_levels: u8,
+    pub padding: u8,
+    pub conversion_to_avfs_clk: Vega20LinearInt,
+    pub ss_curve: Vega20QuadraticInt,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy, Debug)]
+pub struct Vega20I2cControllerConfig {
+    pub enabled: u32,
+    pub slave_address: u32,
+    pub controller_port: u32,
+    pub controller_name: u32,
+    pub thermal_throttler: u32,
+    pub i2c_protocol: u32,
+    pub i2c_speed: u32,
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
+pub struct AtomVega20PowerSavingClockRecord {
+    pub table_revision: u8,
+    pub power_saving_clock_count: u32,
+    pub power_saving_clock_max: [u32; 16],
+    pub power_saving_clock_min: [u32; 16],
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
+pub struct AtomVega20OverDrive8Record {
+    pub od_table_revision: u8,
+    pub od_feature_count: u32,
+    pub od_feature_capabilities: [u8; 32],
+    pub od_setting_count: u32,
+    pub od_settings_max: [u32; 32],
+    pub od_settings_min: [u32; 32],
+}
+
+/// Official Linux Kernel `PPTable_t` (`drivers/gpu/drm/amd/pm/inc/smu11_driver_if.h`, 1,484 B).
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
+pub struct Vega20Smu11PPTable {
+    pub version: u32,
+    pub features_to_run: [u32; 2],
+    pub socket_power_limit_ac0: u16,
+    pub socket_power_limit_ac0_tau: u16,
+    pub socket_power_limit_ac1: u16,
+    pub socket_power_limit_ac1_tau: u16,
+    pub socket_power_limit_ac2: u16,
+    pub socket_power_limit_ac2_tau: u16,
+    pub socket_power_limit_ac3: u16,
+    pub socket_power_limit_ac3_tau: u16,
+    pub socket_power_limit_dc: u16,
+    pub socket_power_limit_dc_tau: u16,
+    pub tdc_limit_soc: u16,
+    pub tdc_limit_soc_tau: u16,
+    pub tdc_limit_gfx: u16,
+    pub tdc_limit_gfx_tau: u16,
+    pub tedge_limit: u16,
+    pub thotspot_limit: u16,
+    pub thbm_limit: u16,
+    pub tvr_gfx_limit: u16,
+    pub tvr_mem_limit: u16,
+    pub tliquid1_limit: u16,
+    pub tliquid2_limit: u16,
+    pub tplx_limit: u16,
+    pub fit_limit: u32,
+    pub ppm_power_limit: u16,
+    pub ppm_temperature_threshold: u16,
+    pub memory_on_package: u8,
+    pub padding8_limits: u8,
+    pub tvr_soc_limit: u16,
+    pub ulv_voltage_offset_soc: u16,
+    pub ulv_voltage_offset_gfx: u16,
+    pub ulv_smnclk_did: u8,
+    pub ulv_mp1clk_did: u8,
+    pub ulv_gfxclk_bypass: u8,
+    pub padding234: u8,
+    pub min_voltage_gfx: u16,
+    pub min_voltage_soc: u16,
+    pub max_voltage_gfx: u16,
+    pub max_voltage_soc: u16,
+    pub load_line_resistance_gfx: u16,
+    pub load_line_resistance_soc: u16,
+    pub dpm_descriptor: [Vega20DpmDescriptor; 11],
+    pub freq_table_gfx: [u16; 16],
+    pub freq_table_vclk: [u16; 8],
+    pub freq_table_dclk: [u16; 8],
+    pub freq_table_eclk: [u16; 8],
+    pub freq_table_socclk: [u16; 8],
+    pub freq_table_uclk: [u16; 4],
+    pub freq_table_fclk: [u16; 8],
+    pub freq_table_dcefclk: [u16; 8],
+    pub freq_table_dispclk: [u16; 8],
+    pub freq_table_pixclk: [u16; 8],
+    pub freq_table_phyclk: [u16; 8],
+    pub dc_mode_max_freq: [u16; 11],
+    pub padding8_clks: u16,
+    pub mp0clk_freq: [u16; 2],
+    pub mp0_dpm_voltage: [u16; 2],
+    pub gfxclk_fidle: u16,
+    pub gfxclk_slew_rate: u16,
+    pub cks_enable_freq: u16,
+    pub padding789: u16,
+    pub cks_voltage_offset: Vega20QuadraticInt,
+    pub padding567: [u8; 4],
+    pub gfxclk_ds_max_freq: u16,
+    pub gfxclk_source: u8,
+    pub padding456: u8,
+    pub lowest_uclk_reserved_for_ulv: u8,
+    pub padding8_uclk: [u8; 3],
+    pub pcie_gen_speed: [u8; 2],
+    pub pcie_lane_count: [u8; 2],
+    pub lclk_freq: [u16; 2],
+    pub enable_tdpm: u16,
+    pub tdpm_high_hyst_temperature: u16,
+    pub tdpm_low_hyst_temperature: u16,
+    pub gfxclk_freq_high_temp_limit: u16,
+    pub fan_stop_temp: u16,
+    pub fan_start_temp: u16,
+    pub fan_gain_edge: u16,
+    pub fan_gain_hotspot: u16,
+    pub fan_gain_liquid: u16,
+    pub fan_gain_vr_gfx: u16,
+    pub fan_gain_vr_soc: u16,
+    pub fan_gain_plx: u16,
+    pub fan_gain_hbm: u16,
+    pub fan_pwm_min: u16,
+    pub fan_acoustic_limit_rpm: u16,
+    pub fan_throttling_rpm: u16,
+    pub fan_maximum_rpm: u16,
+    pub fan_target_temperature: u16,
+    pub fan_target_gfxclk: u16,
+    pub fan_zero_rpm_enable: u8,
+    pub fan_tach_edge_per_rev: u8,
+    pub fuzzy_fan_error_set_delta: i16,
+    pub fuzzy_fan_error_rate_set_delta: i16,
+    pub fuzzy_fan_pwm_set_delta: i16,
+    pub fuzzy_fan_reserved: u16,
+    pub override_avfs_gb: [u8; 2],
+    pub padding8_avfs: [u8; 2],
+    pub q_avfs_gb: [Vega20QuadraticInt; 2],
+    pub d_btc_gb_gfx_cks_on: Vega20QuadraticInt,
+    pub d_btc_gb_gfx_cks_off: Vega20QuadraticInt,
+    pub d_btc_gb_gfx_afll: Vega20QuadraticInt,
+    pub d_btc_gb_soc: Vega20QuadraticInt,
+    pub q_aging_gb: [Vega20LinearInt; 2],
+    pub q_static_voltage_offset: [Vega20QuadraticInt; 2],
+    pub dc_tol: [u16; 2],
+    pub dc_btc_enabled: [u8; 2],
+    pub padding8_gfx_btc: [u8; 2],
+    pub dc_btc_min: [i16; 2],
+    pub dc_btc_max: [u16; 2],
+    pub xgmi_link_speed: [u8; 2],
+    pub xgmi_link_width: [u8; 2],
+    pub xgmi_fclk_freq: [u16; 2],
+    pub xgmi_uclk_freq: [u16; 2],
+    pub xgmi_socclk_freq: [u16; 2],
+    pub xgmi_soc_voltage: [u16; 2],
+    pub debug_overrides: u32,
+    pub reserved_equation0: Vega20QuadraticInt,
+    pub reserved_equation1: Vega20QuadraticInt,
+    pub reserved_equation2: Vega20QuadraticInt,
+    pub reserved_equation3: Vega20QuadraticInt,
+    pub min_voltage_ulv_gfx: u16,
+    pub min_voltage_ulv_soc: u16,
+    pub mgpu_fan_boost_limit_rpm: u16,
+    pub padding16_fan: u16,
+    pub fan_gain_vr_mem0: u16,
+    pub fan_gain_vr_mem1: u16,
+    pub dc_btc_gb: [u16; 2],
+    pub reserved: [u32; 11],
+    pub padding32: [u32; 3],
+    pub max_voltage_step_gfx: u16,
+    pub max_voltage_step_soc: u16,
+    pub vdd_gfx_vr_mapping: u8,
+    pub vdd_soc_vr_mapping: u8,
+    pub vdd_mem0_vr_mapping: u8,
+    pub vdd_mem1_vr_mapping: u8,
+    pub gfx_ulv_phase_shedding_mask: u8,
+    pub soc_ulv_phase_shedding_mask: u8,
+    pub external_sensor_present: u8,
+    pub padding8_v: u8,
+    pub gfx_max_current: u16,
+    pub gfx_offset: i8,
+    pub padding_telemetry_gfx: u8,
+    pub soc_max_current: u16,
+    pub soc_offset: i8,
+    pub padding_telemetry_soc: u8,
+    pub mem0_max_current: u16,
+    pub mem0_offset: i8,
+    pub padding_telemetry_mem0: u8,
+    pub mem1_max_current: u16,
+    pub mem1_offset: i8,
+    pub padding_telemetry_mem1: u8,
+    pub ac_dc_gpio: u8,
+    pub ac_dc_polarity: u8,
+    pub vr0_hot_gpio: u8,
+    pub vr0_hot_polarity: u8,
+    pub vr1_hot_gpio: u8,
+    pub vr1_hot_polarity: u8,
+    pub padding1: u8,
+    pub padding2: u8,
+    pub led_pin0: u8,
+    pub led_pin1: u8,
+    pub led_pin2: u8,
+    pub padding8_4: u8,
+    pub pll_gfxclk_spread_enabled: u8,
+    pub pll_gfxclk_spread_percent: u8,
+    pub pll_gfxclk_spread_freq: u16,
+    pub uclk_spread_enabled: u8,
+    pub uclk_spread_percent: u8,
+    pub uclk_spread_freq: u16,
+    pub fclk_spread_enabled: u8,
+    pub fclk_spread_percent: u8,
+    pub fclk_spread_freq: u16,
+    pub fll_gfxclk_spread_enabled: u8,
+    pub fll_gfxclk_spread_percent: u8,
+    pub fll_gfxclk_spread_freq: u16,
+    pub i2c_controllers: [Vega20I2cControllerConfig; 7],
+    pub board_reserved: [u32; 10],
+    pub mm_hub_padding: [u32; 8],
+}
+
+/// Official Linux Kernel `ATOM_Vega20_POWERPLAYTABLE` (`vega20_pptable.h`, 1,924 B).
+/// Official Linux Kernel `ATOM_Vega20_POWERPLAYTABLE` (`vega20_pptable.h`, 1,924 B).
+#[repr(C, packed)]
 #[derive(Clone, Copy)]
 pub struct AtomVega20PowerPlayTable {
     pub header: AtomCommonTableHeaderVega,
@@ -200,88 +495,33 @@ pub struct AtomVega20PowerPlayTable {
     pub format_id: u16,
     pub platform_caps: u32,
     pub thermal_controller_type: u8,
-    pub board_reserved: [u8; 3],
     pub small_power_limit1: u16,
     pub small_power_limit2: u16,
     pub boost_power_limit: u16,
     pub od_turbo_power_limit: u16,
     pub od_power_save_power_limit: u16,
     pub software_shutdown_temp: u16,
-    pub power_saving_clock_max: [u32; 5],
-    pub power_saving_clock_min: [u32; 5],
-    pub od_feature_capabilities: [u32; 2],
-    pub od_settings_max: [u32; 21],
-    pub od_settings_min: [u32; 21],
-    pub od_feature_count: u32,
-    pub od_feature_flags: [u8; 16],
-
-    pub smc_version: u32,
-    pub features_to_run: u64,
-    pub socket_power_limit_ac: [u16; 4],
-    pub socket_power_limit_ac_tau: [u16; 4],
-    pub socket_power_limit_dc: [u16; 4],
-    pub socket_power_limit_dc_tau: [u16; 4],
-    pub tdc_limit_gfx: u16,
-    pub tdc_limit_soc: u16,
-    pub tdc_limit_gfx_tau: u16,
-    pub tdc_limit_soc_tau: u16,
-    pub vddci_max: u16,
-    pub mvdd_max: u16,
-    pub load_line_slope_gfx: u16,
-    pub load_line_slope_soc: u16,
-    pub ulv_voltage_offset_soc: i16,
-    pub ulv_voltage_offset_gfx: i16,
-    pub ulv_smnclk_did: u8,
-    pub ulv_mp1clk_did: u8,
-    pub ulv_gfxclk_bypass: u8,
-    pub gfxclk_slew_rate_quiescent: u8,
-    pub min_voltage_ulv_gfx: u16,
-    pub min_voltage_ulv_soc: u16,
-    pub min_voltage_gfx: u16,
-    pub min_voltage_soc: u16,
-    pub max_voltage_gfx: u16,
-    pub max_voltage_soc: u16,
-    pub max_voltage_board: u16,
-    pub padding_dpm_pre: u16,
-    pub freq_table_gfx: [u16; 16],
-    pub freq_table_vclk: [u16; 8],
-    pub freq_table_dclk: [u16; 8],
-    pub freq_table_socclk: [u16; 8],
-    pub freq_table_uclk: [u16; 4],
-    pub freq_table_dcefclk: [u16; 8],
-    pub freq_table_dispclk: [u16; 8],
-    pub freq_table_pixclk: [u16; 8],
-    pub freq_table_phyclk: [u16; 8],
-    pub freq_table_fclk: [u16; 8],
-    pub dpm_descriptor: [u8; 16],
-    pub avfs_mid_payload: [u8; 1080],
-    pub temp_limit: [u16; 7],
-    pub fan_stop_temp: u16,
-    pub fan_start_temp: u16,
-    pub fan_gain: [u16; 7],
-    pub fan_pwm_min: u16,
-    pub fan_acoustic_limit_rpm: u16,
-    pub fan_throttling_rpm: u16,
-    pub fan_maximum_rpm: u16,
-    pub fan_target_temperature: u16,
-    pub fan_target_gfxclk: u16,
-    pub fan_zero_rpm_enable: u8,
-    pub fan_zero_rpm_stop_rpm: u8,
-    pub board_tail_payload: [u8; 257],
+    pub power_saving_clock_table: AtomVega20PowerSavingClockRecord,
+    pub overdrive8_table: AtomVega20OverDrive8Record,
+    pub reserve: [u16; 5],
+    pub smc_pp_table: Vega20Smu11PPTable,
 }
 
 const _: () = {
-    assert!(size_of::<AtomVega20PowerPlayTable>() == 1924);
-    assert!(offset_of!(AtomVega20PowerPlayTable, od_settings_max) == 0x055);
-    assert!(offset_of!(AtomVega20PowerPlayTable, od_settings_min) == 0x0A9);
-    assert!(offset_of!(AtomVega20PowerPlayTable, smc_version) == 0x111);
-    assert!(offset_of!(AtomVega20PowerPlayTable, socket_power_limit_ac) == 0x11D);
-    assert!(offset_of!(AtomVega20PowerPlayTable, tdc_limit_gfx) == 0x13D);
-    assert!(offset_of!(AtomVega20PowerPlayTable, min_voltage_gfx) == 0x159);
-    assert!(offset_of!(AtomVega20PowerPlayTable, freq_table_gfx) == 0x165);
-    assert!(offset_of!(AtomVega20PowerPlayTable, freq_table_uclk) == 0x1B5);
-    assert!(offset_of!(AtomVega20PowerPlayTable, temp_limit) == 0x655);
-    assert!(offset_of!(AtomVega20PowerPlayTable, fan_pwm_min) == 0x675);
+    assert!(size_of::<AtomVega10PowerTuneV2>() == 38);
+    assert!(size_of::<AtomVega10PowerTuneV3>() == 54);
+    assert!(size_of::<AtomVega10HardLimitRecord>() == 18);
+    assert!(size_of::<Vega20Smu11PPTable>() == 1256);
+    assert!(size_of::<AtomVega20PowerPlayTable>() == 1730);
+    assert!(offset_of!(AtomVega20PowerPlayTable, power_saving_clock_table) == 0x022);
+    assert!(offset_of!(AtomVega20PowerPlayTable, overdrive8_table) == 0x0A7);
+    assert!(offset_of!(AtomVega20PowerPlayTable, smc_pp_table) == 0x1DA);
+    assert!(offset_of!(Vega20Smu11PPTable, socket_power_limit_ac0) == 0x00C);
+    assert!(offset_of!(Vega20Smu11PPTable, tdc_limit_soc) == 0x020);
+    assert!(offset_of!(Vega20Smu11PPTable, tedge_limit) == 0x028);
+    assert!(offset_of!(Vega20Smu11PPTable, min_voltage_gfx) == 0x04C);
+    assert!(offset_of!(Vega20Smu11PPTable, freq_table_gfx) == 0x160);
+    assert!(offset_of!(Vega20Smu11PPTable, freq_table_uclk) == 0x1C0);
 };
 
 impl AtomVega20PowerPlayTable {

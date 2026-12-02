@@ -19,61 +19,62 @@ impl PowerPlayApp {
                 .unwrap_or(0);
             let chip_v = crate::pptable_vega::VegaChip::from_did_and_rev(did, frev);
 
-            let f = { v20.od_feature_flags };
+            let f: [u8; 16] = v20.overdrive8_table.od_feature_capabilities[..16].try_into().unwrap_or([0; 16]);
             self.load_od8_flags_16(&f);
-            let od_min = { v20.od_settings_min };
-            let od_max = { v20.od_settings_max };
+            let od_min_all = { v20.overdrive8_table.od_settings_min };
+            let od_min: [u32; 21] = od_min_all[..21].try_into().unwrap_or([0; 21]);
+            let od_max_all = { v20.overdrive8_table.od_settings_max };
+            let od_max: [u32; 21] = od_max_all[..21].try_into().unwrap_or([0; 21]);
             self.load_od8_settings_5(&od_min, &od_max);
 
-            let ppt0 = { v20.socket_power_limit_ac[0] } as i32;
+            let ppt0 = { v20.smc_pp_table.socket_power_limit_ac0 } as i32;
             self.power_limit_w = if ppt0 > 0 { ppt0 } else { ({ v20.boost_power_limit }) as i32 };
-            self.tdc_gfx = { v20.tdc_limit_gfx } as i32;
-            self.tdc_soc = { v20.tdc_limit_soc } as i32;
-            self.volt_gfx = [{ v20.min_voltage_gfx } as i32 / 4, { v20.max_voltage_gfx } as i32 / 4];
-            self.volt_soc = [{ v20.min_voltage_soc } as i32 / 4, { v20.max_voltage_soc } as i32 / 4];
+            self.tdc_gfx = { v20.smc_pp_table.tdc_limit_gfx } as i32;
+            self.tdc_soc = { v20.smc_pp_table.tdc_limit_soc } as i32;
+            self.volt_gfx = [{ v20.smc_pp_table.min_voltage_gfx } as i32 / 4, { v20.smc_pp_table.max_voltage_gfx } as i32 / 4];
+            self.volt_soc = [{ v20.smc_pp_table.min_voltage_soc } as i32 / 4, { v20.smc_pp_table.max_voltage_soc } as i32 / 4];
 
-            let desc = { v20.dpm_descriptor };
-            let gfx_n = (desc[0] as usize).clamp(1, 16);
-            let soc_n = (desc[1] as usize).clamp(1, 8);
-            let fclk_n = (desc[3] as usize).clamp(1, 8);
-            let ft_gfx = { v20.freq_table_gfx };
-            let ft_soc = { v20.freq_table_socclk };
-            let ft_uclk = { v20.freq_table_uclk };
-            let ft_fclk = { v20.freq_table_fclk };
+            let gfx_n = (v20.smc_pp_table.dpm_descriptor[0].num_discrete_levels as usize).clamp(1, 16);
+            let soc_n = (v20.smc_pp_table.dpm_descriptor[4].num_discrete_levels as usize).clamp(1, 8);
+            let fclk_n = (v20.smc_pp_table.dpm_descriptor[10].num_discrete_levels as usize).clamp(1, 8);
+            let ft_gfx = { v20.smc_pp_table.freq_table_gfx };
+            let ft_soc = { v20.smc_pp_table.freq_table_socclk };
+            let ft_uclk = { v20.smc_pp_table.freq_table_uclk };
+            let ft_fclk = { v20.smc_pp_table.freq_table_fclk };
             self.freq_gfx = [ft_gfx[0] as i32, ft_gfx[gfx_n - 1] as i32];
             self.freq_soc = [ft_soc[0] as i32, ft_soc[soc_n - 1] as i32];
             self.freq_fclk = [ft_fclk[0] as i32, ft_fclk[fclk_n - 1] as i32];
             self.fclk_boost_freq = self.freq_fclk[1];
-            let vddci_hi = { v20.vddci_max } as i32 / 4;
-            let mvdd_hi = { v20.mvdd_max } as i32 / 4;
+            let vddci_hi = { v20.smc_pp_table.max_voltage_soc } as i32 / 4;
+            let mvdd_hi = { v20.smc_pp_table.max_voltage_gfx } as i32 / 4;
             for i in 0..4 {
                 self.mem_dpm_freq[i] = [ft_uclk[i] as i32, 1];
                 self.mem_dpm_volt[i] = [vddci_hi, mvdd_hi];
             }
-            self.fan_pwm_min = { v20.fan_pwm_min } as i32;
-            self.fan_acoustic_limit = { v20.fan_acoustic_limit_rpm } as i32;
-            self.fan_throttling_rpm = { v20.fan_throttling_rpm } as i32;
-            self.fan_max_rpm = { v20.fan_maximum_rpm } as i32;
-            self.fan_target_temp = { v20.fan_target_temperature } as i32;
-            self.fan_target_gfx_clock = { v20.fan_target_gfxclk } as i32;
-            self.ulv_gfx = [{ v20.min_voltage_ulv_gfx } as i32 / 4, { v20.ulv_voltage_offset_gfx } as i32 / 4];
-            self.ulv_soc = [{ v20.min_voltage_ulv_soc } as i32 / 4, { v20.ulv_voltage_offset_soc } as i32 / 4];
+            self.fan_pwm_min = { v20.smc_pp_table.fan_pwm_min } as i32;
+            self.fan_acoustic_limit = { v20.smc_pp_table.fan_acoustic_limit_rpm } as i32;
+            self.fan_throttling_rpm = { v20.smc_pp_table.fan_throttling_rpm } as i32;
+            self.fan_max_rpm = { v20.smc_pp_table.fan_maximum_rpm } as i32;
+            self.fan_target_temp = { v20.smc_pp_table.fan_target_temperature } as i32;
+            self.fan_target_gfx_clock = { v20.smc_pp_table.fan_target_gfxclk } as i32;
+            self.ulv_gfx = [{ v20.smc_pp_table.min_voltage_ulv_gfx } as i32 / 4, { v20.smc_pp_table.ulv_voltage_offset_gfx } as i32 / 4];
+            self.ulv_soc = [{ v20.smc_pp_table.min_voltage_ulv_soc } as i32 / 4, { v20.smc_pp_table.ulv_voltage_offset_soc } as i32 / 4];
             if let Some(st) = crate::pptable_vega::VegaParsedState::parse(b, frev) { self.apply_vega_parsed(st); }
-            self.fan_zero_rpm_enable = v20.fan_zero_rpm_enable != 0;
-            self.fan_stop_temp = { v20.fan_stop_temp } as i32;
-            self.fan_start_temp = { v20.fan_start_temp } as i32;
+            self.fan_zero_rpm_enable = v20.smc_pp_table.fan_zero_rpm_enable != 0;
+            self.fan_stop_temp = { v20.smc_pp_table.fan_stop_temp } as i32;
+            self.fan_start_temp = { v20.smc_pp_table.fan_start_temp } as i32;
             let mask = if b.len() == 1534 && b.len() >= 0x01E6 {
                 u64::from_le_bytes([
                     b[0x01DE], b[0x01DF], b[0x01E0], b[0x01E1],
                     b[0x01E2], b[0x01E3], b[0x01E4], b[0x01E5],
                 ])
             } else {
-                v20.features_to_run
+                (v20.smc_pp_table.features_to_run[0] as u64) | ((v20.smc_pp_table.features_to_run[1] as u64) << 32)
             };
             for (bit, feature) in self.smu_features.iter_mut().enumerate() {
                 *feature = (mask & (1u64 << bit)) != 0;
             }
-            let tl = { v20.temp_limit };
+            let tl = [v20.smc_pp_table.tedge_limit, v20.smc_pp_table.thotspot_limit, v20.smc_pp_table.thbm_limit, v20.smc_pp_table.tvr_gfx_limit, v20.smc_pp_table.tvr_mem_limit, v20.smc_pp_table.tliquid1_limit, v20.smc_pp_table.tliquid2_limit];
             for i in 0..7 { self.temp_limits[i] = tl[i] as i32; }
 
             // pol_caps_to_od_feat: map ulPlatformCaps (0x013) onto OverDrive Feature checkboxes
@@ -196,59 +197,64 @@ impl PowerPlayApp {
     pub(super) fn try_sync_vega20(&mut self) -> bool {
         if let Some(mut v20_val) = crate::pptable_vega::AtomVega20PowerPlayTable::from_bytes_padded(&self.raw_buffer) { let v20 = &mut v20_val;
             v20.boost_power_limit = self.power_limit_w.max(0) as u16;
-            v20.socket_power_limit_ac[0] = self.power_limit_w.max(0) as u16;
-            v20.tdc_limit_gfx = self.tdc_gfx.max(0) as u16;
-            v20.tdc_limit_soc = self.tdc_soc.max(0) as u16;
-            v20.min_voltage_gfx = (self.volt_gfx[0].max(0) * 4) as u16;
-            v20.max_voltage_gfx = (self.volt_gfx[1].max(0) * 4) as u16;
-            v20.min_voltage_soc = (self.volt_soc[0].max(0) * 4) as u16;
-            v20.max_voltage_soc = (self.volt_soc[1].max(0) * 4) as u16;
+            v20.smc_pp_table.socket_power_limit_ac0 = self.power_limit_w.max(0) as u16;
+            v20.smc_pp_table.tdc_limit_gfx = self.tdc_gfx.max(0) as u16;
+            v20.smc_pp_table.tdc_limit_soc = self.tdc_soc.max(0) as u16;
+            v20.smc_pp_table.min_voltage_gfx = (self.volt_gfx[0].max(0) * 4) as u16;
+            v20.smc_pp_table.max_voltage_gfx = (self.volt_gfx[1].max(0) * 4) as u16;
+            v20.smc_pp_table.min_voltage_soc = (self.volt_soc[0].max(0) * 4) as u16;
+            v20.smc_pp_table.max_voltage_soc = (self.volt_soc[1].max(0) * 4) as u16;
 
-            v20.od_settings_min[0] = self.oc_gfx_clock[0].max(0) as u32;
-            v20.od_settings_max[0] = self.oc_gfx_clock[1].max(0) as u32;
-            v20.od_settings_min[1] = self.oc_mem_clock[0].max(0) as u32;
-            v20.od_settings_max[1] = self.oc_mem_clock[1].max(0) as u32;
-            v20.od_settings_min[2] = self.oc_power_limit[0] as u32;
-            v20.od_settings_max[2] = self.oc_power_limit[1].max(0) as u32;
-            v20.od_settings_min[3] = self.oc_fan_rpm[0].max(0) as u32;
-            v20.od_settings_max[3] = self.oc_fan_rpm[1].max(0) as u32;
-            v20.od_settings_min[4] = self.oc_fan_acoustic_rpm[0].max(0) as u32;
-            v20.od_settings_max[4] = self.oc_fan_acoustic_rpm[1].max(0) as u32;
+            v20.overdrive8_table.od_settings_min[0] = self.oc_gfx_clock[0].max(0) as u32;
+            v20.overdrive8_table.od_settings_max[0] = self.oc_gfx_clock[1].max(0) as u32;
+            v20.overdrive8_table.od_settings_min[1] = self.oc_mem_clock[0].max(0) as u32;
+            v20.overdrive8_table.od_settings_max[1] = self.oc_mem_clock[1].max(0) as u32;
+            v20.overdrive8_table.od_settings_min[2] = self.oc_power_limit[0] as u32;
+            v20.overdrive8_table.od_settings_max[2] = self.oc_power_limit[1].max(0) as u32;
+            v20.overdrive8_table.od_settings_min[3] = self.oc_fan_rpm[0].max(0) as u32;
+            v20.overdrive8_table.od_settings_max[3] = self.oc_fan_rpm[1].max(0) as u32;
+            v20.overdrive8_table.od_settings_min[4] = self.oc_fan_acoustic_rpm[0].max(0) as u32;
+            v20.overdrive8_table.od_settings_max[4] = self.oc_fan_acoustic_rpm[1].max(0) as u32;
 
-            let desc = { v20.dpm_descriptor };
-            let gfx_n = (desc[0] as usize).clamp(1, 16);
-            let soc_n = (desc[1] as usize).clamp(1, 8);
-            let fclk_n = (desc[3] as usize).clamp(1, 8);
-            v20.freq_table_gfx[0] = self.freq_gfx[0].max(0) as u16;
-            v20.freq_table_gfx[gfx_n - 1] = self.freq_gfx[1].max(0) as u16;
-            v20.freq_table_socclk[0] = self.freq_soc[0].max(0) as u16;
-            v20.freq_table_socclk[soc_n - 1] = self.freq_soc[1].max(0) as u16;
+            let gfx_n = (v20.smc_pp_table.dpm_descriptor[0].num_discrete_levels as usize).clamp(1, 16);
+            let soc_n = (v20.smc_pp_table.dpm_descriptor[4].num_discrete_levels as usize).clamp(1, 8);
+            let fclk_n = (v20.smc_pp_table.dpm_descriptor[10].num_discrete_levels as usize).clamp(1, 8);
+            v20.smc_pp_table.freq_table_gfx[0] = self.freq_gfx[0].max(0) as u16;
+            v20.smc_pp_table.freq_table_gfx[gfx_n - 1] = self.freq_gfx[1].max(0) as u16;
+            v20.smc_pp_table.freq_table_socclk[0] = self.freq_soc[0].max(0) as u16;
+            v20.smc_pp_table.freq_table_socclk[soc_n - 1] = self.freq_soc[1].max(0) as u16;
             let fclk_hi = if self.fclk_boost_freq > 0 { self.fclk_boost_freq } else { self.freq_fclk[1] };
-            v20.freq_table_fclk[0] = self.freq_fclk[0].max(0) as u16;
-            v20.freq_table_fclk[fclk_n - 1] = fclk_hi.max(0) as u16;
-            for i in 0..4 { v20.freq_table_uclk[i] = self.mem_dpm_freq[i][0].max(0) as u16; }
-            v20.vddci_max = (self.mem_dpm_volt[3][0].max(0) * 4) as u16;
-            v20.mvdd_max = (self.mem_dpm_volt[3][1].max(0) * 4) as u16;
+            v20.smc_pp_table.freq_table_fclk[0] = self.freq_fclk[0].max(0) as u16;
+            v20.smc_pp_table.freq_table_fclk[fclk_n - 1] = fclk_hi.max(0) as u16;
+            for i in 0..4 { v20.smc_pp_table.freq_table_uclk[i] = self.mem_dpm_freq[i][0].max(0) as u16; }
+            
 
-            v20.fan_pwm_min = self.fan_pwm_min.max(0) as u16;
-            v20.fan_acoustic_limit_rpm = self.fan_acoustic_limit.max(0) as u16;
-            v20.fan_throttling_rpm = self.fan_throttling_rpm.max(0) as u16;
-            v20.fan_maximum_rpm = self.fan_max_rpm.max(0) as u16;
-            v20.fan_target_temperature = self.fan_target_temp.max(0) as u16;
-            v20.fan_target_gfxclk = self.fan_target_gfx_clock.max(0) as u16;
+            v20.smc_pp_table.fan_pwm_min = self.fan_pwm_min.max(0) as u16;
+            v20.smc_pp_table.fan_acoustic_limit_rpm = self.fan_acoustic_limit.max(0) as u16;
+            v20.smc_pp_table.fan_throttling_rpm = self.fan_throttling_rpm.max(0) as u16;
+            v20.smc_pp_table.fan_maximum_rpm = self.fan_max_rpm.max(0) as u16;
+            v20.smc_pp_table.fan_target_temperature = self.fan_target_temp.max(0) as u16;
+            v20.smc_pp_table.fan_target_gfxclk = self.fan_target_gfx_clock.max(0) as u16;
             let qmv_u = |ui_mv: i32, orig: u16| if (orig / 4) as i32 == ui_mv { orig } else { (ui_mv.max(0) * 4) as u16 };
             let qmv_i = |ui_mv: i32, orig: i16| if (orig / 4) as i32 == ui_mv { orig } else { (ui_mv * 4) as i16 };
-            v20.min_voltage_ulv_gfx = qmv_u(self.ulv_gfx[0], v20.min_voltage_ulv_gfx);
-            v20.min_voltage_ulv_soc = qmv_u(self.ulv_soc[0], v20.min_voltage_ulv_soc);
-            v20.ulv_voltage_offset_gfx = qmv_i(self.ulv_gfx[1], v20.ulv_voltage_offset_gfx);
-            v20.ulv_voltage_offset_soc = qmv_i(self.ulv_soc[1], v20.ulv_voltage_offset_soc);
-            v20.fan_zero_rpm_enable = u8::from(self.fan_zero_rpm_enable);
-            v20.fan_stop_temp = self.fan_stop_temp.max(0) as u16;
-            v20.fan_start_temp = self.fan_start_temp.max(0) as u16;
-            for i in 0..7 { v20.temp_limit[i] = self.temp_limits[i].max(0) as u16; }
-
-            v20.features_to_run = Self::build_smu_mask(&self.smu_features);
-            v20.od_feature_flags = self.encode_od8_flags_16();
+            v20.smc_pp_table.min_voltage_ulv_gfx = qmv_u(self.ulv_gfx[0], v20.smc_pp_table.min_voltage_ulv_gfx);
+            v20.smc_pp_table.min_voltage_ulv_soc = qmv_u(self.ulv_soc[0], v20.smc_pp_table.min_voltage_ulv_soc);
+            let _ = qmv_i;
+            v20.smc_pp_table.ulv_voltage_offset_gfx = qmv_u(self.ulv_gfx[1], v20.smc_pp_table.ulv_voltage_offset_gfx);
+            v20.smc_pp_table.ulv_voltage_offset_soc = qmv_u(self.ulv_soc[1], v20.smc_pp_table.ulv_voltage_offset_soc);
+            v20.smc_pp_table.fan_zero_rpm_enable = u8::from(self.fan_zero_rpm_enable);
+            v20.smc_pp_table.fan_stop_temp = self.fan_stop_temp.max(0) as u16;
+            v20.smc_pp_table.fan_start_temp = self.fan_start_temp.max(0) as u16;
+            v20.smc_pp_table.tedge_limit = self.temp_limits[0].max(0) as u16;
+            v20.smc_pp_table.thotspot_limit = self.temp_limits[1].max(0) as u16;
+            v20.smc_pp_table.thbm_limit = self.temp_limits[2].max(0) as u16;
+            v20.smc_pp_table.tvr_gfx_limit = self.temp_limits[3].max(0) as u16;
+            v20.smc_pp_table.tvr_mem_limit = self.temp_limits[4].max(0) as u16;
+            v20.smc_pp_table.tliquid1_limit = self.temp_limits[5].max(0) as u16;
+            v20.smc_pp_table.tliquid2_limit = self.temp_limits[6].max(0) as u16;
+            let m64 = Self::build_smu_mask(&self.smu_features);
+            v20.smc_pp_table.features_to_run = [m64 as u32, (m64 >> 32) as u32];
+            v20.overdrive8_table.od_feature_capabilities[..16].copy_from_slice(&self.encode_od8_flags_16());
             v20_val.write_back_to_slice(&mut self.raw_buffer);
             if self.raw_buffer.len() == 1534 && self.raw_buffer.len() >= 0x53C {
                 let mask1534 = Self::build_smu_mask(&self.smu_features);
