@@ -481,13 +481,9 @@ Checksum ATOMBIOS (0x21) valid dan read-back disk cocok 100%.", path.display(), 
             t.mem_clk_div[i] = self.mem_dpm_freq[i][1] as u8;
         }
 
-        let orig_gfx_min = t.freq_gfx_min;
         let orig_gfx_max = t.freq_gfx_max;
         t.freq_gfx_min = self.freq_gfx[0] as u16;
         t.freq_gfx_max = self.freq_gfx[1] as u16;
-        if t.freq_gfx_min_mirror > 0 && t.freq_gfx_min_mirror == orig_gfx_min {
-            t.freq_gfx_min_mirror = self.freq_gfx[0] as u16;
-        }
         if t.freq_gfx_max_mirror > 0 && t.freq_gfx_max_mirror == orig_gfx_max {
             t.freq_gfx_max_mirror = self.freq_gfx[1] as u16;
         }

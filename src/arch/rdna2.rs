@@ -106,20 +106,24 @@ pub struct AtomSmcDpmInfoV4_9 {
     pub smc_pptable_if_version: u32,            // 0x322..0x326
     pub features_to_run: u64,                   // 0x326..0x32E
     pub socket_power_limit_ac: [u16; 4],        // 0x32E..0x336 (SocketPowerLimitAc[PPT0..3])
-    pub _smc_ppt_res0: [u8; 0x33E - 0x336],     // 0x336..0x33E
+    pub socket_power_limit_ac_tau: [u16; 4],    // 0x336..0x33E
     pub socket_power_limit_dc: u16,             // 0x33E..0x340
     pub _smc_ppt_res1: [u8; 0x346 - 0x340],     // 0x340..0x346
     pub power_limit_ac: [u16; 4],               // 0x346..0x34E
     pub tdc_limit_gfx: u16,                     // 0x34E..0x350
     pub tdc_limit_soc: u16,                     // 0x350..0x352
-    pub _smc_tdc_res: [u8; 0x356 - 0x352],      // 0x352..0x356
+    pub tdc_limit_tau_gfx: u16,                 // 0x352..0x354
+    pub tdc_limit_tau_soc: u16,                 // 0x354..0x356
     pub temp_limit: [u16; 9],                   // 0x356..0x368
     pub _smc_temp_res: [u8; 0x380 - 0x368],     // 0x368..0x380
     pub ulv_voltage_vmin_gfx: u16,              // 0x380..0x382
-    pub ulv_voltage_vmin_soc: u16,              // 0x382..0x384
-    pub ulv_voltage_vmax_gfx: u16,              // 0x384..0x386
-    pub ulv_voltage_vmax_soc: u16,              // 0x386..0x388
-    pub _smc_volt_res0: [u8; 0x3A6 - 0x388],    // 0x388..0x3A6
+    pub ulv_voltage_vmin_soc: u16,              // 0x382..0x384 (also PerPartDroopVsetGfxDfll[0])
+    pub ulv_voltage_vmax_gfx: u16,              // 0x384..0x386 (also PerPartDroopVsetGfxDfll[1])
+    pub ulv_voltage_vmax_soc: u16,              // 0x386..0x388 (also PerPartDroopVsetGfxDfll[2])
+    pub per_part_droop_vset_hi: [u16; 2],       // 0x388..0x38C (PerPartDroopVsetGfxDfll[3..4])
+    pub _smc_thr_pad: u16,                      // 0x38C..0x38E
+    pub throttler_policy: u32,                  // 0x38E..0x392
+    pub _smc_volt_res0: [u8; 0x3A6 - 0x392],    // 0x392..0x3A6
     pub min_voltage_gfx: u16,                   // 0x3A6..0x3A8
     pub min_voltage_soc: u16,                   // 0x3A8..0x3AA
     pub max_voltage_gfx: u16,                   // 0x3AA..0x3AC
@@ -155,8 +159,10 @@ pub struct AtomSmcDpmInfoV4_9 {
     pub freq_dtb: [u16; 2],                     // 0x5C6..0x5CA (FreqTableDtbclk[0..1])
     pub _smc_dpm_res9: [u8; 0x5D6 - 0x5CA],     // 0x5CA..0x5D6
     pub freq_fclk: [u16; 2],                    // 0x5D6..0x5DA (FreqTableFclk[0..1])
-    pub _smc_dpm_res10: [u8; 0x624 - 0x5DA],    // 0x5DA..0x624
-    pub freq_gfx_min_mirror: u16,               // 0x624..0x626
+    pub _smc_dpm_res10a: [u8; 0x5E6 - 0x5DA],   // 0x5DA..0x5E6
+    pub gfxclk_source: u8,                      // 0x5E6 (0 = DFLL, 1 = PLL)
+    pub _smc_dpm_res10b: [u8; 0x5EA - 0x5E7],   // 0x5E7..0x5EA
+    pub per_part_droop_model: [QuadraticCoeff; 5], // 0x5EA..0x626 (5 bins)
     pub freq_gfx_max_mirror: u16,               // 0x626..0x628
     pub _smc_dpm_res11: u16,                    // 0x628..0x62A
     pub _smc_mem_res0: [u8; 0x65A - 0x62A],     // 0x62A..0x65A
@@ -181,11 +187,16 @@ pub struct AtomSmcDpmInfoV4_9 {
     pub fan_mode: u8,                           // 0x724
     pub fan_hyst_ctrl: u8,                      // 0x725
     pub fan_zero_rpm_enable: u8,                // 0x726
-    pub _smc_crv_res0: [u8; 0x74E - 0x727],     // 0x727..0x74E
+    pub _smc_crv_res0: [u8; 0x736 - 0x727],     // 0x727..0x736
+    pub dbtc_gb_gfx_pll: QuadraticCoeff,        // 0x736..0x742
+    pub dbtc_gb_gfx_dfll: QuadraticCoeff,       // 0x742..0x74E
     pub static_volt_gfx: QuadraticCoeff,        // 0x74E..0x75A
-    pub _smc_crv_res1: [u8; 0x766 - 0x75A],     // 0x75A..0x766
+    pub dbtc_gb_soc: QuadraticCoeff,            // 0x75A..0x766
     pub static_volt_soc: QuadraticCoeff,        // 0x766..0x772
-    pub _smc_crv_res2: [u8; 0x7AA - 0x772],     // 0x772..0x7AA
+    pub aging_gb_override_gfx: [f32; 2],        // 0x772..0x77A (m, b)
+    pub aging_gb_override_soc: [f32; 2],        // 0x77A..0x782 (m, b)
+    pub aging_gb_table_freq: [f32; 5],          // 0x782..0x796
+    pub aging_gb_table_volt: [f32; 5],          // 0x796..0x7AA
     pub static_volt_offset_gfx: QuadraticCoeff, // 0x7AA..0x7B6
     pub static_volt_offset_soc: QuadraticCoeff, // 0x7B6..0x7C2
     pub dctol_gfx: i16,                         // 0x7C2..0x7C4
@@ -199,7 +210,18 @@ pub struct AtomSmcDpmInfoV4_9 {
     pub dcbtc_max_soc: i16,                     // 0x7D0..0x7D2
     pub dcbtc_gb_gfx: i16,                      // 0x7D2..0x7D4
     pub dcbtc_gb_soc: i16,                      // 0x7D4..0x7D6
-    pub _smc_tail: [u8; 2470 - 0x7D6],          // 0x7D6..0x9A6
+    pub _smc_vcbtc_pad: [u8; 0x80E - 0x7D6],    // 0x7D6..0x80E
+    pub btc_gb_gfx_dfll_model: u8,              // 0x80E (0 = PerPart piece-wise linear)
+    pub vc_btc_enabled: u8,                     // 0x80F (0 = Disabled, 1 = Enabled)
+    pub vc_btc_vmin_t0: u16,                    // 0x810..0x812 (mV * 4)
+    pub vc_btc_fixed_aging_offset: u16,         // 0x812..0x814 (mV * 4)
+    pub vc_btc_vmin_to_psm_deg_gb: u16,         // 0x814..0x816 (mV * 4)
+    pub vc_btc_psm_a: f32,                      // 0x816..0x81A
+    pub vc_btc_psm_b: f32,                      // 0x81A..0x81E
+    pub vc_btc_vmin_a: f32,                     // 0x81E..0x822
+    pub vc_btc_vmin_b: f32,                     // 0x822..0x826
+    pub debug_overrides: u32,                   // 0x826..0x82A
+    pub _smc_tail: [u8; 2470 - 0x82A],          // 0x82A..0x9A6
 }
 
 const _: () = assert!(size_of::<AtomSmcDpmInfoV4_9>() == 2470);
@@ -225,7 +247,19 @@ const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, pcie_gen_speed) == 0x6F6);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, fan_pwm_min) == 0x716);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, static_volt_gfx) == 0x74E);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, static_volt_offset_gfx) == 0x7AA);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, socket_power_limit_ac_tau) == 0x336);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, tdc_limit_tau_gfx) == 0x352);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, throttler_policy) == 0x38E);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, gfxclk_source) == 0x5E6);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, per_part_droop_model) == 0x5EA);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, dbtc_gb_gfx_pll) == 0x736);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, dbtc_gb_gfx_dfll) == 0x742);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, dbtc_gb_soc) == 0x75A);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, aging_gb_override_gfx) == 0x772);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, dctol_gfx) == 0x7C2);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, btc_gb_gfx_dfll_model) == 0x80E);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, vc_btc_enabled) == 0x80F);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_9, debug_overrides) == 0x826);
 
 impl AtomSmcDpmInfoV4_9 {
     pub fn detect_chip(&self, raw: &[u8]) -> NaviRDNA2Chip {

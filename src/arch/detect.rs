@@ -953,24 +953,39 @@ impl PptArch {
                     tdc_tau_base: Some(offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, tdc_limit_gfx) + 4),
                 }),
                 gcn_powertune: false,
-                throttler_policy: if buf.len() >= 0x392 { Some((0x38E, 0x000F_FFFE)) } else { None },
-                debug_overrides: if buf.len() >= 0x82A { Some((0x826, 0x7FFF)) } else { None },
+                throttler_policy: if buf.len() >= 0x392 {
+                    Some((offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, throttler_policy), 0x000F_FFFE))
+                } else {
+                    None
+                },
+                debug_overrides: if buf.len() >= 0x82A {
+                    Some((offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, debug_overrides), 0x7FFF))
+                } else {
+                    None
+                },
                 dfll_curve: if buf.len() >= 0x826 {
                     Some(MptDfllCurveLayout {
-                        droop_vset_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, ulv_voltage_vmin_gfx),
-                        gfxclk_source_off: 0x5E6,
-                        droop_model_base: 0x5EA,
-                        dbtc_gb_bases: [0x736, 0x742, 0x75A],
-                        aging_gb_bases: [0x772, 0x77A],
-                        dfll_model_off: 0x80E,
-                        vc_btc_en_off: 0x80F,
-                        vc_btc_vmin_t0_off: 0x810,
-                        vc_btc_aging_off: 0x812,
-                        vc_btc_deg_gb_off: 0x814,
-                        vc_btc_psm_a_off: 0x816,
-                        vc_btc_psm_b_off: 0x81A,
-                        vc_btc_vmin_a_off: 0x81E,
-                        vc_btc_vmin_b_off: 0x822,
+                        droop_vset_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, ulv_voltage_vmin_soc),
+                        gfxclk_source_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, gfxclk_source),
+                        droop_model_base: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, per_part_droop_model),
+                        dbtc_gb_bases: [
+                            offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, dbtc_gb_gfx_pll),
+                            offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, dbtc_gb_gfx_dfll),
+                            offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, dbtc_gb_soc),
+                        ],
+                        aging_gb_bases: [
+                            offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, aging_gb_override_gfx),
+                            offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, aging_gb_override_soc),
+                        ],
+                        dfll_model_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, btc_gb_gfx_dfll_model),
+                        vc_btc_en_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_enabled),
+                        vc_btc_vmin_t0_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_vmin_t0),
+                        vc_btc_aging_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_fixed_aging_offset),
+                        vc_btc_deg_gb_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_vmin_to_psm_deg_gb),
+                        vc_btc_psm_a_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_psm_a),
+                        vc_btc_psm_b_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_psm_b),
+                        vc_btc_vmin_a_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_vmin_a),
+                        vc_btc_vmin_b_off: offset_of!(crate::pptable_rdna2::AtomSmcDpmInfoV4_9, vc_btc_vmin_b),
                     })
                 } else {
                     None
