@@ -442,24 +442,32 @@ impl eframe::App for PowerPlayApp {
                     let q_id = egui::Id::new("macos_sidebar_search");
                     let mut query = ctx.data(|d| d.get_temp::<String>(q_id).unwrap_or_default());
                     let had_query = !query.is_empty();
-                    ui.horizontal(|ui| {
-                        let te_w = if had_query { 164.0 } else { 194.0 };
-                        let te_resp = ui.add(
-                            egui::TextEdit::singleline(&mut query)
-                                .hint_text("Search settings... (⌘K)")
-                                .desired_width(te_w),
-                        );
-                        if ctx.data_mut(|d| {
-                            let f = d.get_temp::<bool>(egui::Id::new("macos_focus_search")).unwrap_or(false);
-                            if f { d.insert_temp(egui::Id::new("macos_focus_search"), false); }
-                            f
-                        }) {
-                            te_resp.request_focus();
-                        }
-                        if !query.is_empty() && ui.small_button("✕").clicked() {
-                            query.clear();
-                        }
-                    });
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(202.0, 24.0),
+                        egui::Layout::left_to_right(egui::Align::Center),
+
+                        |ui| {
+                            ui.set_max_width(202.0);
+                            ui.set_clip_rect(ui.max_rect());
+                            let te_w = if had_query { 168.0 } else { 198.0 };
+                            let te_resp = ui.add_sized(
+                                [te_w, 22.0],
+                                egui::TextEdit::singleline(&mut query)
+                                    .hint_text("Search settings... (⌘K)")
+                                    .desired_width(te_w),
+                            );
+                            if ctx.data_mut(|d| {
+                                let f = d.get_temp::<bool>(egui::Id::new("macos_focus_search")).unwrap_or(false);
+                                if f { d.insert_temp(egui::Id::new("macos_focus_search"), false); }
+                                f
+                            }) {
+                                te_resp.request_focus();
+                            }
+                            if !query.is_empty() && ui.add_sized([22.0, 22.0], egui::Button::new("✕")).clicked() {
+                                query.clear();
+                            }
+                        },
+                    );
                     ctx.data_mut(|d| d.insert_temp(q_id, query.clone()));
                     ui.add_space(6.0);
 
