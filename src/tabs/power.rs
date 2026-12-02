@@ -40,7 +40,7 @@ impl PowerPlayApp {
             return;
         }
         let pwr_left_vis = show_corevoltage || show_powerandcurrent || show_ulvvoltage;
-        let pwr_right_vis = (!arch.is_gcn_subtable() && show_memoryvoltage) || show_thermalvmin;
+        let pwr_right_vis = show_memoryvoltage || show_thermalvmin;
         two_col_cards_adaptive(ui, "pwr_cols", pwr_left_vis, pwr_right_vis, |ui| {
             if show_corevoltage {
                 draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::CoreVoltage), |ui| {
@@ -93,8 +93,7 @@ impl PowerPlayApp {
                 });
             }
         }, |ui| {
-            if !arch.is_gcn_subtable()
-            && show_memoryvoltage {
+            if show_memoryvoltage {
                     draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::MemoryVoltage), |ui| {
                         kv_header_2(ui, "VDDCI", "MVDD", 62.0);
                         if !arch.has_per_dpm_mem_voltage() || (arch.is_rdna1() && self.raw_buffer.len() >= 1924) {

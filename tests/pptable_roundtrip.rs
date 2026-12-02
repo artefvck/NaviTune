@@ -449,7 +449,7 @@ fn test_all_cards_matrix_across_six_architectures() {
     for arch in [Polaris, Vega10] {
         assert!(arch.supports_card(CoreVoltage));
         assert!(arch.supports_card(OverDrive));
-        assert_eq!(arch.supports_card(PowerAndCurrent), arch == Polaris);
+        assert!(arch.supports_card(PowerAndCurrent));
         assert!(!arch.supports_card(PowerModes));
         assert!(!arch.supports_card(FanCurve));
         assert!(arch.card_title(CoreVoltage).contains("HardLimit"));
@@ -543,9 +543,8 @@ fn test_power_mode_acoustic_verification_all_six() {
 #[test]
 fn test_thermal_limits_verification_all_six() {
     use ppt_arch::{PptArch::*, PptCard::ThermalLimits};
-    for arch in [Polaris, Vega10] {
-        assert!(!arch.supports_card(ThermalLimits));
-    }
+    assert!(!Polaris.supports_card(ThermalLimits));
+    assert!(Vega10.supports_card(ThermalLimits));
     for arch in [Vega20, Rdna1, Rdna2, Rdna3] {
         assert!(arch.supports_card(ThermalLimits));
     }
@@ -614,7 +613,7 @@ fn test_hide_unusable_cards_all_six_architectures() {
     assert!(Polaris.supports_card(PowerAndCurrent));
     // Vega 10 supports ZeroRpm (rev >= 10) and hides PowerAndCurrent & RDNA-only cards
     assert!(Vega10.supports_card(ZeroRpm));
-    assert!(!Vega10.supports_card(PowerAndCurrent));
+    assert!(Vega10.supports_card(PowerAndCurrent));
     assert!(!Vega10.supports_card(PowerModes));
     // Vega 20 & RDNA 1 hide RDNA 2/3-only cards (PowerModes, PowerModeAcoustic, ThermalVmin)
     for arch in [Vega20, Rdna1] {

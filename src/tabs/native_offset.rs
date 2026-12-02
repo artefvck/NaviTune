@@ -149,8 +149,8 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ]));
     }
     if let Some(v10) = crate::pptable_vega::AtomVega10PowerPlayTable::from_bytes(b) {
-        let fan_off = u16::from_le_bytes([b[0x034], b[0x035]]) as usize;
-        let therm_off = u16::from_le_bytes([b[0x036], b[0x037]]) as usize;
+        let fan_off = u16::from_le_bytes([b[0x032], b[0x033]]) as usize;
+        let therm_off = u16::from_le_bytes([b[0x034], b[0x035]]) as usize;
         let hard_off = u16::from_le_bytes([b[0x048], b[0x049]]) as usize;
         let hard_desc = if let Some((soc_hi, gfx_hi, mem_hi, vddc_hi)) = v10.read_hard_limits(b) {
             let (vddci, mvdd) = v10.read_hard_limit_mem_volt(b).unwrap_or((0, 0));
