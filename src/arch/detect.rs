@@ -695,7 +695,7 @@ impl PptArch {
 
     pub fn supports_tab(&self, tab_idx: usize) -> bool {
         // Tab indices: 0=Features, 1=OC Limits, 2=Power, 3=Frequency, 4=Curve, 5=Fan, 6=Safe Tune, 7=Log, 8=Advance
-        !(tab_idx == 4 && self.is_gcn_subtable())
+        !(tab_idx == 4 && matches!(self, Self::Polaris))
     }
 
     pub fn has_per_dpm_mem_voltage(self) -> bool {
@@ -1138,10 +1138,11 @@ mod arch_matrix_tests {
 
     #[test]
     fn test_six_arch_tab_and_card_matrix() {
-        // Polaris & Vega 10 hide Curve tab and RDNA/SMU11-only cards
+        // Polaris hides Curve tab; Vega 10 shows V/F & Thermal tab for Hotspot Temp Limit
+        assert!(!PptArch::Polaris.supports_tab(4));
+        assert!(PptArch::Vega10.supports_tab(4));
         for gcn in [PptArch::Polaris, PptArch::Vega10] {
             assert!(gcn.supports_tab(0));
-            assert!(!gcn.supports_tab(4));
             assert!(gcn.supports_card(PptCard::OverDrive));
             assert!(!gcn.supports_card(PptCard::PowerModes));
             assert!(!gcn.supports_card(PptCard::PowerModeAcoustic));
