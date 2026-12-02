@@ -114,3 +114,5 @@ NaviTune/
 ├── doc/                       # Architecture guides & per-generation PPTable specs
 └── Cargo.toml
 ```
+
+- **[More (MPT) Architecture & Binary Offset Map](doc/MORE_MPT_ARCHITECTURE.md)** — Zero-hardcode 6-GPU SMU layout (`MptArchLayout`), `ThrottlerPolicy` (`0x38E`), `DebugOverrides` (`0x826`), DFLL/VC BTC parameters (`0x5EA..0x826`), and CLI parity.

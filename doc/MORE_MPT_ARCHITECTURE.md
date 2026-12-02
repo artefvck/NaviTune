@@ -36,7 +36,7 @@ Verified directly against factory VBIOS images (`Navi21.rom`, `Navi22.rom`, `Nav
 | :--- | :--- | :--- | :--- | :--- |
 | `0x32E..0x336` | 8 B | `[u16; 4]` | `socket_power_limit_ac[0..3]` | `PPT0`..`PPT3` in Watts (`W`) |
 | `0x336..0x33E` | 8 B | `[u16; 4]` | `socket_power_limit_ac_tau[0..3]` | PPT integration time constants in `ms` |
-| `0x34E..0x352` | 4 B | `[u16; 2]` | `tdc_limit_gfx`, `tdc_limit_soc` | TDC current limits in Amperes (`A`) |
+| `0x34E..0x352` | 4 B | `[u16; 2]` | `tdc_limit_gfx`, `tdc_limit_soc` | TDC current limits in Ampere (`A`) |
 | `0x352..0x356` | 4 B | `[u16; 2]` | `tdc_limit_tau_gfx`, `tdc_limit_tau_soc` | TDC integration time constants in `ms` |
 | `0x382..0x38C` | 10 B | `[u16; 5]` | `per_part_droop_vset_gfx[0..4]` | Scaled `mV * 4` (e.g., `[750, 850, 950, 1050, 1200] mV`) |
 | `0x38E..0x392` | 4 B | `u32` | `throttler_policy` | Active bits `1..19` (`0x0000380C` = `TEMP_HOTSPOT`, `TEMP_MEM`, `TDC_GFX`, `TDC_SOC`, `PPT0`) |
@@ -66,7 +66,7 @@ All offsets above are registered in `collect_native_struct_entries()` (`src/tabs
 # 1. Dump full table parameters & verified offset map (including VBIOS offsets)
 navitune --dump-all target/stable.mpt
 
-# 2. Verify byte-to-struct parity and ROM checksum integrity
+# 2. Audit byte-to-struct parity and ROM checksum integrity
 navitune --audit target/Navi23.rom
 
 # 3. Compare any two files (.rom / .bin / .mpt / .plist / .reg) byte-for-byte
