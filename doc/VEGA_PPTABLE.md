@@ -57,3 +57,7 @@ Verified directly against `target/Vega20RadeonPro.251497.rom` (`58,368 B` VBIOS 
 | `0x04F` | `0x0CD57` | `od_settings_max` (`GFX Min`) | `810 MHz` |
 | `0x33A` | `0x0D042` | `freq_table_gfx[0..7]` | `[300, 500, 800, 1100, 1300, 1500, 1600, 1700] MHz` |
 | `0x38A` | `0x0D092` | `freq_table_uclk[0..3]` | `[300, 400, 500, 600] MHz` |
+
+### Vega 10 Header & Dependency Table Revisions (`rev 0x08`)
+- **OverDrive Header (`0x011..0x01E`)**: `ulPlatformCaps` (`0x011`), `ulMaxODEngineClock` (`0x015`, e.g. `2400 MHz`), `ulMaxODMemoryClock` (`0x019`, e.g. `1500 MHz`), `usPowerControlLimit` (`0x01D`, e.g. `+50%`).
+- **Dependency Table Strides**: `ucRevId == 0` uses **9-byte** records for GFXCLK/SOCCLK and **5-byte** records for MCLK (RX Vega FE / 56 / 64), whereas `ucRevId >= 1` uses **13-byte** records (Radeon Pro Vega).
