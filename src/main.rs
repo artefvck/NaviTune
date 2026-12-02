@@ -537,6 +537,7 @@ impl eframe::App for PowerPlayApp {
                             ctx.data_mut(|d| d.insert_temp(sb_theme_id, sb_theme_open));
                         }
                         if sb_theme_open {
+                        ui.set_max_width(row_w);
                         ui.add_space(4.0);
 
                         let id_a = egui::Id::new("tahoe_glass_alpha");
@@ -569,6 +570,7 @@ impl eframe::App for PowerPlayApp {
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             ui.small("Opacity:");
+                            ui.style_mut().spacing.slider_width = (row_w - 86.0).max(56.0);
                             changed |= ui.add(egui::Slider::new(&mut alpha, 0.35..=1.0).show_value(false)).changed();
                             ui.small(format!("{:.0}%", alpha * 100.0));
                         });
