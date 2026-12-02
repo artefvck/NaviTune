@@ -13,6 +13,12 @@ impl PowerPlayApp {
                     "Polaris (0x07) & Vega 10 (0x08) use discrete SCLK/MCLK DPM dependency tables (Frequency & Power tabs) and GCN Fan sub-tables (Fan tab) instead of SMU 11/13 quadratic V/F curves or 5-point fan curves.",
                 );
             });
+            if self.is_card_usable(crate::ppt_arch::PptCard::ThermalLimits) {
+                ui.add_space(8.0);
+                draw_card(ui, "Thermal Limits (Vega 10 HardLimit Sub-Table)", |ui| {
+                    kv_row_1(ui, "Hotspot Temp Limit (°C)", "HardLimit + 0x15 (0x048)", &mut self.temp_limits[0], 76.0);
+                });
+            }
             return;
         }
         let is_rdna2 = arch.supports_card(crate::ppt_arch::PptCard::ThermalVmin);
