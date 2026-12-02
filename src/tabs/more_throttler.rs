@@ -118,26 +118,6 @@ impl PowerPlayApp {
                     ui.weak(format!("ThrottlerPolicy bitmask is not present in {} ({}); edit TempLimit below.", arch.label(), arch.smu_generation()));
                 }
 
-                if arch.has_thermal_limits_array() {
-                    ui.separator();
-                    ui.strong("TempLimit (°C) — Synced with Curve & Safe Tune");
-                    let mut temp_changed = false;
-                    let labels = ["Edge", "Hotspot", "Mem", "VR_GFX", "VR_Mem0", "VR_Mem1", "VR_Soc", "Liquid0", "Liquid1"];
-                    let max_t = arch.effective_temp_entries(&self.raw_buffer).min(9);
-                    egui::Grid::new("mpt_thr_temp_grid").spacing([8.0, 4.0]).show(ui, |ui| {
-                        for i in 0..max_t {
-                            ui.horizontal(|ui| {
-                                ui.label(labels[i]);
-                                if ui.add_sized([48.0, 19.0], egui::DragValue::new(&mut self.temp_limits[i]).range(0..=150)).changed() {
-                                    temp_changed = true;
-                                }
-                            });
-                            if i % 3 == 2 { ui.end_row(); }
-                        }
-                    });
-                    if temp_changed { self.sync_fields_to_buffer(); }
-                }
-
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
