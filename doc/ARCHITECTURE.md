@@ -51,7 +51,9 @@ src/
 │   ├── features.rs            # OverDrive & SMU feature checklists
 │   ├── frequency.rs           # GFX, SoC, FCLK & Memory DPM clocks
 │   ├── log.rs                 # Capture log, offset audit & struct inspector
-│   ├── more.rs                # Power settings & throttler windows
+│   ├── more.rs                # More (MPT) sub-tabs, Curve Settings & Debug Overrides modals
+│   ├── more_power_settings.rs # More Power Limits (PPT0..3, TDC & Tau) modal
+│   ├── more_throttler.rs      # ThrottlerPolicy (19-bit) & Debug DPM Overrides modals
 │   ├── native_offset.rs       # Live PPTable & VBIOS hex offset map
 │   ├── oc_limits.rs           # OverDrive ceilings
 │   ├── power.rs               # Power limit, TDC & voltage rails

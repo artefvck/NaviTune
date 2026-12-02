@@ -23,3 +23,5 @@ Cross-platform Rust GUI inspector & editor for AMD Radeon PowerPlayTables (`PPTa
 cargo test
 cargo run --release
 ```
+
+- **[More (MPT) Architecture & Binary Offset Map](./MORE_MPT_ARCHITECTURE.md)** — Zero-hardcode 6-GPU SMU layout (`MptArchLayout`), `ThrottlerPolicy` (`0x38E`), `DebugOverrides` (`0x826`), DFLL/VC BTC parameters (`0x5EA..0x826`), and CLI parity.
