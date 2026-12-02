@@ -46,7 +46,7 @@ impl PowerPlayApp {
             return;
         }
         let show_pcieandlinkclocks = self.is_card_usable(crate::ppt_arch::PptCard::PcieAndLinkClocks);
-        two_col_cards_adaptive(ui, "freq_cols", show_clocklimits || show_memorydpm, show_pcieandlinkclocks, |ui| {
+        two_col_cards_adaptive(ui, "freq_cols", show_clocklimits, show_memorydpm || show_pcieandlinkclocks, |ui| {
             if show_clocklimits {
                 draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::ClockLimits), |ui| {
                     if arch.has_hard_limit_subtable() {
@@ -98,12 +98,18 @@ impl PowerPlayApp {
                     let uclk_lbl = arch.memory_uclk_offset_label(self.raw_buffer.len());
                     if !arch.has_uclk_dividers() {
                         for (i, freq) in self.mem_dpm_freq.iter_mut().enumerate().take(4) {
-                            kv_row_1(ui, &format!("DPM {} (MHz)", i), &format!("DPM{} · {}", i, uclk_lbl), &mut freq[0], 62.0);
+                            let active = freq[0] > 0;
+                            ui.add_enabled_ui(active, |ui| {
+                                kv_row_1(ui, &format!("DPM {} (MHz)", i), &format!("DPM{} · {}", i, uclk_lbl), &mut freq[0], 62.0);
+                            }).response.on_disabled_hover_text("Unused DPM state (0 MHz in VBIOS)");
                         }
                     } else {
                         kv_header_2(ui, "Freq (MHz)", "Div", 62.0);
                         for (i, freq) in self.mem_dpm_freq.iter_mut().enumerate().take(4) {
-                            kv_row_2(ui, &format!("DPM {}", i), &format!("DPM{} · {}", i, uclk_lbl), freq, 62.0);
+                            let active = freq[0] > 0;
+                            ui.add_enabled_ui(active, |ui| {
+                                kv_row_2(ui, &format!("DPM {}", i), &format!("DPM{} · {}", i, uclk_lbl), freq, 62.0);
+                            }).response.on_disabled_hover_text("Unused DPM state (0 MHz in VBIOS)");
                         }
                     }
                 });
