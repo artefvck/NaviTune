@@ -574,15 +574,25 @@ impl eframe::App for PowerPlayApp {
                             changed |= ui.add(egui::Slider::new(&mut alpha, 0.35..=1.0).show_value(false)).changed();
                             ui.small(format!("{:.0}%", alpha * 100.0));
                         });
-                        ui.horizontal(|ui| {
-                            ui.small("Acc");
-                            changed |= ui.color_edit_button_srgba(&mut accent_c).changed();
-                            ui.small("Bg");
-                            changed |= ui.color_edit_button_srgba(&mut base).changed();
-                            ui.small("Txt");
-                            changed |= ui.color_edit_button_srgba(&mut text).changed();
-                            ui.small("Chk");
-                            changed |= ui.color_edit_button_srgba(&mut check).changed();
+                        egui::Grid::new("sb_theme_colors_grid").spacing([10.0, 4.0]).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.small("Acc");
+                                changed |= ui.color_edit_button_srgba(&mut accent_c).changed();
+                            });
+                            ui.horizontal(|ui| {
+                                ui.small("Bg ");
+                                changed |= ui.color_edit_button_srgba(&mut base).changed();
+                            });
+                            ui.end_row();
+                            ui.horizontal(|ui| {
+                                ui.small("Txt");
+                                changed |= ui.color_edit_button_srgba(&mut text).changed();
+                            });
+                            ui.horizontal(|ui| {
+                                ui.small("Chk");
+                                changed |= ui.color_edit_button_srgba(&mut check).changed();
+                            });
+                            ui.end_row();
                         });
                         ui.add_space(3.0);
                         changed |= crate::card_layout::macos_switch(ui, &mut low_gpu, "Low GPU Mode").changed();
