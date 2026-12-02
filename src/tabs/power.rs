@@ -46,7 +46,9 @@ impl PowerPlayApp {
                 draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::CoreVoltage), |ui| {
                     let (gfx_vtag, soc_vtag) = arch.core_voltage_offset_labels();
                     if arch.has_hard_limit_subtable() {
-                        kv_row_1(ui, "VDDC Max (HardLimit)", gfx_vtag, &mut self.volt_gfx[1], 62.0);
+                        ui.add_enabled_ui(self.volt_gfx[1] > 0, |ui| {
+                            kv_row_1(ui, "VDDC Max (HardLimit)", gfx_vtag, &mut self.volt_gfx[1], 62.0);
+                        }).response.on_disabled_hover_text("HardLimit sub-table absent or 0 mV in this VBIOS");
                     } else {
                         kv_header_2(ui, "Vmin", "Vmax", 62.0);
                         kv_row_2(ui, "GFX", gfx_vtag, &mut self.volt_gfx, 62.0);
@@ -56,8 +58,12 @@ impl PowerPlayApp {
             }
             if show_powerandcurrent {
                 draw_card(ui, arch.card_title(crate::ppt_arch::PptCard::PowerAndCurrent), |ui| {
-                    kv_row_1(ui, "Power Limit (W)", ppt_tag, &mut self.power_limit_w, 62.0);
-                    kv_row_1(ui, "TDC GFX (A)", tdcg_tag, &mut self.tdc_gfx, 62.0);
+                    ui.add_enabled_ui(self.power_limit_w > 0, |ui| {
+                        kv_row_1(ui, "Power Limit (W)", ppt_tag, &mut self.power_limit_w, 62.0);
+                    }).response.on_disabled_hover_text("PowerTune socket power limit absent or 0 W in this VBIOS");
+                    ui.add_enabled_ui(self.tdc_gfx > 0, |ui| {
+                        kv_row_1(ui, "TDC GFX (A)", tdcg_tag, &mut self.tdc_gfx, 62.0);
+                    }).response.on_disabled_hover_text("PowerTune TDC limit absent or 0 A in this VBIOS");
                     if !arch.is_gcn_subtable() {
                         kv_row_1(ui, "TDC Soc (A)", tdcs_tag, &mut self.tdc_soc, 62.0);
                     }
