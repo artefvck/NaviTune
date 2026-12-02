@@ -79,9 +79,12 @@ pub struct AtomSmcDpmInfoV4_12 {
     pub _smc_tdc_pad: [u8; 0x366 - 0x354],      // 0x354..0x366
     pub tdc_limit_gfx: u16,                     // 0x366..0x368
     pub tdc_limit_soc: u16,                     // 0x368..0x36A
-    pub _smc_temp_pad: [u8; 0x372 - 0x36A],     // 0x36A..0x372
+    pub tdc_limit_mem: u16,                     // 0x36A..0x36C
+    pub _smc_temp_pad: [u8; 0x372 - 0x36C],     // 0x36C..0x372
     pub temp_limit: [u16; 9],                   // 0x372..0x384
-    pub _smc_volt_pad: [u8; 0x3B4 - 0x384],     // 0x384..0x3B4
+    pub _smc_volt_pad0: [u8; 0x3A4 - 0x384],    // 0x384..0x3A4
+    pub throttler_policy: u32,                  // 0x3A4..0x3A8
+    pub _smc_volt_pad1: [u8; 0x3B4 - 0x3A8],    // 0x3A8..0x3B4
     pub min_voltage_gfx: u16,                   // 0x3B4..0x3B6
     pub max_voltage_gfx: u16,                   // 0x3B6..0x3B8
     pub min_voltage_soc: u16,                   // 0x3B8..0x3BA
@@ -127,6 +130,8 @@ pub struct AtomSmcDpmInfoV4_12 {
 const _: () = assert!(size_of::<AtomSmcDpmInfoV4_12>() == 5424);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, od_gfx_min) == 0x1FF);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, tdc_limit_gfx) == 0x366);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, tdc_limit_mem) == 0x36A);
+const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, throttler_policy) == 0x3A4);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, mem_vddci) == 0x7D4);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, pcie_gen_speed) == 0x810);
 const _: () = assert!(offset_of!(AtomSmcDpmInfoV4_12, fan_stop_temp) == 0x81E);
@@ -190,6 +195,8 @@ pub fn field_offset_by_name(name: &str) -> usize {
         "pwr_limit_w" => offset_of!(AtomSmcDpmInfoV4_12, socket_power_limit_ac),
         "tdc_gfx" => offset_of!(AtomSmcDpmInfoV4_12, tdc_limit_gfx),
         "tdc_soc" => offset_of!(AtomSmcDpmInfoV4_12, tdc_limit_soc),
+        "tdc_mem" => offset_of!(AtomSmcDpmInfoV4_12, tdc_limit_mem),
+        "throttler_policy" => offset_of!(AtomSmcDpmInfoV4_12, throttler_policy),
         "temp_limit" => offset_of!(AtomSmcDpmInfoV4_12, temp_limit),
         "volt_gfx" => offset_of!(AtomSmcDpmInfoV4_12, min_voltage_gfx),
         "volt_soc" => offset_of!(AtomSmcDpmInfoV4_12, min_voltage_soc),
