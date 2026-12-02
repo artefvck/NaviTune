@@ -60,6 +60,7 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
             ("SMU", "features_to_run (u64)", inn + 0x004, 8, format!("0x{:016X}", r1.smu_features)),
             ("Power", "power_limit_w / tdc_gfx / tdc_soc", inn + 0x00C, 38, format!("{} W | TDC GFX={} A, Soc={} A", r1.power_limit_w, r1.tdc_gfx, r1.tdc_soc)),
             ("Thermal", "temp_limit[0..9]", inn + 0x034, 18, format!("{:?} °C", r1.temp_limit)),
+            ("Thermal", "throttler_policy (u32)", inn + 0x050, 4, format!("0x{:08X} ({}/19 active)", r1.throttler_policy, (r1.throttler_policy & 0x000F_FFFE).count_ones())),
             ("OD8", "od_settings_min[0..5]", 0x162, 48, format!("GFX={}, Mem={}, Pwr=-{}%, Fan={}, Ac={}", r1.od_settings_min[0], r1.od_settings_min[1], r1.od_settings_min[2], r1.od_settings_min[3], r1.od_settings_min[4])),
             ("Voltage", "ulv_vmin_gfx / soc", inn + 0x064, 4, format!("GFX={} mV, Soc={} mV", r1.ulv_vmin_gfx / 4, r1.ulv_vmin_soc / 4)),
             ("Voltage", "min/max_voltage_gfx / soc", inn + 0x068, 8, format!("GFX={}..{}mV, Soc={}..{}mV", r1.min_volt_gfx / 4, r1.max_volt_gfx / 4, r1.min_volt_soc / 4, r1.max_volt_soc / 4)),
