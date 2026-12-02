@@ -520,6 +520,87 @@ impl eframe::App for PowerPlayApp {
                                 }
                             }
                         }
+
+                        ui.add_space(6.0);
+                        ui.separator();
+                        let sb_theme_id = egui::Id::new("tahoe_theme_open");
+                        let mut sb_theme_open = ctx.data(|d| d.get_temp::<bool>(sb_theme_id).unwrap_or(false));
+                        let row_w = (ui.available_width() - 4.0).max(120.0);
+                        let lbl = if sb_theme_open { "🎨  Theme  ▴" } else { "🎨  Theme  ▾" };
+                        if ui.add(
+                            egui::Button::new(egui::RichText::new(lbl).size(12.5).strong())
+                                .selected(sb_theme_open)
+                                .rounding(egui::Rounding::same(7.0))
+                                .min_size(egui::vec2(row_w, 26.0)),
+                        ).clicked() {
+                            sb_theme_open = !sb_theme_open;
+                            ctx.data_mut(|d| d.insert_temp(sb_theme_id, sb_theme_open));
+                        }
+                        if sb_theme_open {
+                        ui.set_max_width(row_w);
+                        ui.add_space(4.0);
+
+                        let id_a = egui::Id::new("tahoe_glass_alpha");
+                        let id_acc = egui::Id::new("tahoe_accent_color");
+                        let id_base = egui::Id::new("tahoe_base_color");
+                        let id_txt = egui::Id::new("tahoe_text_color");
+                        let id_chk = egui::Id::new("tahoe_check_color");
+
+                        let mut alpha = ctx.data(|d| d.get_temp::<f32>(id_a).unwrap_or(0.90));
+                        let mut accent_c = ctx.data(|d| d.get_temp::<egui::Color32>(id_acc).unwrap_or(crate::ui_theme::DEFAULT_ACCENT));
+                        let mut base = ctx.data(|d| d.get_temp::<egui::Color32>(id_base).unwrap_or(crate::ui_theme::DEFAULT_GLASS_BASE));
+                        let mut text = ctx.data(|d| d.get_temp::<egui::Color32>(id_txt).unwrap_or(crate::ui_theme::DEFAULT_TEXT_COLOR));
+                        let mut check = ctx.data(|d| d.get_temp::<egui::Color32>(id_chk).unwrap_or(crate::ui_theme::DEFAULT_CHECK_COLOR));
+                        let mut low_gpu = crate::ui_theme::is_low_gpu_mode(ctx);
+                        let mut changed = false;
+
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
+                            for preset in crate::ui_theme::THEME_PRESETS {
+                                if ui.small_button(preset.name).clicked() {
+                                    alpha = preset.alpha;
+                                    accent_c = preset.accent;
+                                    base = preset.base;
+                                    text = preset.text;
+                                    check = preset.check;
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.small("Opacity:");
+                            ui.style_mut().spacing.slider_width = (row_w - 86.0).max(56.0);
+                            changed |= ui.add(egui::Slider::new(&mut alpha, 0.35..=1.0).show_value(false)).changed();
+                            ui.small(format!("{:.0}%", alpha * 100.0));
+                        });
+                        egui::Grid::new("sb_theme_colors_grid").spacing([10.0, 4.0]).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.small("Acc");
+                                changed |= ui.color_edit_button_srgba(&mut accent_c).changed();
+                            });
+                            ui.horizontal(|ui| {
+                                ui.small("Bg ");
+                                changed |= ui.color_edit_button_srgba(&mut base).changed();
+                            });
+                            ui.end_row();
+                            ui.horizontal(|ui| {
+                                ui.small("Txt");
+                                changed |= ui.color_edit_button_srgba(&mut text).changed();
+                            });
+                            ui.horizontal(|ui| {
+                                ui.small("Chk");
+                                changed |= ui.color_edit_button_srgba(&mut check).changed();
+                            });
+                            ui.end_row();
+                        });
+                        ui.add_space(3.0);
+                        changed |= crate::card_layout::macos_switch(ui, &mut low_gpu, "Low GPU Mode").changed();
+
+                        if changed {
+                            crate::ui_theme::apply_full_theme(ctx, alpha, accent_c, base, text, check, low_gpu);
+                        }
+                        }
                     });
                 });
         }
@@ -541,7 +622,7 @@ impl eframe::App for PowerPlayApp {
                 let current_text = self.gpus.get(self.selected_gpu).cloned().unwrap_or_else(|| "Select GPU Path...".into());
                 let mut picked_gpu: Option<usize> = None;
                 egui::ComboBox::from_id_salt("gpu_selector")
-                    .width((ui.available_width() - 154.0).max(120.0))
+                    .width((ui.available_width() - if use_sidebar { 80.0 } else { 154.0 }).max(140.0))
                     .selected_text(current_text)
                     .show_ui(ui, |ui| {
                         for (i, gpu) in self.gpus.iter().enumerate() {
@@ -555,11 +636,11 @@ impl eframe::App for PowerPlayApp {
                 }
                 let id_open = egui::Id::new("tahoe_theme_open");
                 let mut theme_open = ctx.data(|d| d.get_temp::<bool>(id_open).unwrap_or(false));
-                if ui.add_sized([68.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
+                let mut sb_on = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
+                if !sb_on && ui.add_sized([68.0, 22.0], egui::Button::new("Theme").selected(theme_open)).clicked() {
                     theme_open = !theme_open;
                     ctx.data_mut(|d| d.insert_temp(id_open, theme_open));
                 }
-                let mut sb_on = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("macos_sidebar_enabled")).unwrap_or(true));
                 if ui.add_sized([66.0, 22.0], egui::Button::new("Sidebar").selected(sb_on)).on_hover_text("Toggle macOS System Settings Sidebar vs Classic Top Tabs").clicked() {
                     sb_on = !sb_on;
                     ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_sidebar_enabled"), sb_on));
@@ -618,7 +699,7 @@ impl eframe::App for PowerPlayApp {
                     }
                 });
                 let theme_open = ctx.data(|d| d.get_temp::<bool>(egui::Id::new("tahoe_theme_open")).unwrap_or(false));
-                if theme_open {
+                if theme_open && !use_sidebar {
                     ui.add_space(4.0);
                     ui.horizontal_wrapped(|ui| {
                         let id_a = egui::Id::new("tahoe_glass_alpha");
