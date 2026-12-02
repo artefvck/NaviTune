@@ -566,13 +566,14 @@ impl eframe::App for PowerPlayApp {
                                 ui.add_space(2.0);
                                 for (tb, lbl, card_kw) in field_hits.into_iter().take(8) {
                                     let row_w = (ui.available_width() - 4.0).max(120.0);
+                                    let full_lbl = format!("{} › {}", tb.sidebar_label(), lbl);
                                     let btn = egui::Button::new(
-                                        egui::RichText::new(format!("{} › {}", tb.sidebar_label(), lbl)).size(11.3),
+                                        egui::RichText::new(&full_lbl).size(11.3),
                                     )
+                                    .truncate()
                                     .fill(egui::Color32::from_rgba_unmultiplied(140, 155, 185, 24))
-                                    .rounding(egui::Rounding::same(6.0))
-                                    .min_size(egui::vec2(row_w, 24.0));
-                                    if ui.add(btn).clicked() {
+                                    .rounding(egui::Rounding::same(6.0));
+                                    if ui.add_sized([row_w, 24.0], btn).on_hover_text(&full_lbl).clicked() {
                                         self.active_tab = tb;
                                         ctx.data_mut(|d| {
                                             d.insert_temp(egui::Id::new("macos_search_jump_banner"), format!("{} › {}", tb.sidebar_label(), lbl));
