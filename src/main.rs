@@ -465,7 +465,7 @@ impl eframe::App for PowerPlayApp {
 
                     let q_low = query.trim().to_ascii_lowercase();
                     let accent = ctx.style().visuals.selection.bg_fill;
-                    egui::ScrollArea::vertical().id_salt("macos_sidebar_scroll").show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("macos_sidebar_scroll").auto_shrink([false, false]).show(ui, |ui| {
                         let groups: [(&str, &[Tab]); 3] = [
                             ("TUNING", &[Tab::Features, Tab::OcLimits, Tab::Power, Tab::Frequency, Tab::Curve, Tab::Fan]),
                             ("SIMULATION", &[Tab::Calc, Tab::Classic]),
