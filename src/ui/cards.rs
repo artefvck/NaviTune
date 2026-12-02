@@ -71,10 +71,16 @@ pub fn draw_card<R>(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&m
         d.insert_temp(egui::Id::new("cur_col_units"), (String::new(), String::new()));
         d.insert_temp(egui::Id::new("cur_box_idx"), 0usize);
     });
-    crate::ui_theme::card_frame(ui)
+    let target_card = ui.ctx().data(|d| d.get_temp::<String>(egui::Id::new("macos_search_target_card")).unwrap_or_default());
+    let is_highlighted = !target_card.is_empty() && title.to_ascii_lowercase().contains(&target_card.to_ascii_lowercase());
+    let mut frame = crate::ui_theme::card_frame(ui)
         .rounding(egui::Rounding::same(10.0))
-        .inner_margin(egui::Margin::symmetric(14.0, 11.0))
-        .show(ui, |ui| {
+        .inner_margin(egui::Margin::symmetric(14.0, 11.0));
+    if is_highlighted {
+        let accent = ui.style().visuals.selection.bg_fill;
+        frame = frame.stroke(egui::Stroke::new(2.0_f32, accent));
+    }
+    let inner_resp = frame.show(ui, |ui| {
             ui.set_width(inner_w);
             ui.set_max_width(inner_w);
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -85,6 +91,17 @@ pub fn draw_card<R>(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&m
             ui.add_space(4.0);
             add_contents(ui);
         });
+    if is_highlighted {
+        let should_scroll = ui.ctx().data_mut(|d| {
+            let id = egui::Id::new("macos_search_scroll_once");
+            let v = d.get_temp::<bool>(id).unwrap_or(false);
+            if v { d.insert_temp(id, false); }
+            v
+        });
+        if should_scroll {
+            inner_resp.response.scroll_to_me(Some(egui::Align::Center));
+        }
+    }
     ui.add_space(10.0);
 }
 
