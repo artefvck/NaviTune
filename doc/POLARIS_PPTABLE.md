@@ -1,6 +1,12 @@
 # Polaris PowerPlayTable Layout (`SMU 8.0`, `rev 0x07`)
 
-Verified directly against an **AMD Radeon RX 580 2048SP** VBIOS ROM (`target/rx580.rom`, `262,144 bytes` / `256 KiB`, AtomBIOS `PowerPlayInfo` at **`0x09C0E`**, **`833 bytes`**, `rev 0x07.01.00`).
+Verified directly against `src/arch/polaris.rs` (`AtomPolarisPowerPlayTable`, `rev 0x07`) and an **AMD Radeon RX 580 2048SP** VBIOS ROM (`target/rx580.rom`, `262,144 bytes` / `256 KiB`, AtomBIOS `PowerPlayInfo` at **`0x09C0E`**, **`833 bytes`**, `rev 0x07.01.00`).
+
+- **Struct**: `AtomPolarisPowerPlayTable` (`rev 0x07`)
+- **Architecture Notes**:
+  - Uses 32-bit `ulPlatformCaps` (`0x013`), pointer-based sub-tables (`vddc_lookup_table`, `sclk_dep_table`, `mclk_dep_table`, `ATOM_Tonga_Fan_Table` `rev 9`, `ATOM_Polaris_PowerTune_Table` `rev 4`), and dynamic-length `sclk` (`8` states) / `mclk` (`3` states) DPM tables.
+  - Hides RDNA/Vega-only cards (`ULV Voltage`, `V/F Curve`, `Voltage Offset`, `DCBTC`, `Power Modes`, `Thermal Vmin`, `PCIe & Link Clocks`) via `PptArch::Polaris`.
+
 
 ## Main Table Header & OverDrive Fields (`0x000..0x04F`)
 
