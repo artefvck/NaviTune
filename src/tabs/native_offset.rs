@@ -236,7 +236,7 @@ pub(crate) fn collect_native_struct_entries(b: &[u8]) -> Option<NativeStructEntr
         ("Clocks", "freq_gfx_min / max", 0x52E, 4, format!("{}..{} MHz", {t.freq_gfx_min}, {t.freq_gfx_max})),
         ("Clocks", "freq_soc[0..1]", off("freq_soc"), 4, format!("{}..{} MHz", {t.freq_soc[0]}, {t.freq_soc[1]})),
         ("Clocks", "freq_fclk[0..1]", off("freq_fclk"), 4, format!("{}..{} MHz", {t.freq_fclk[0]}, {t.freq_fclk[1]})),
-        ("Clocks", "freq_gfx_min / max_mirror", 0x624, 4, format!("{}..{} MHz", {t.freq_gfx_min_mirror}, {t.freq_gfx_max_mirror})),
+        ("Clocks", "freq_gfx_max_mirror", 0x626, 2, format!("{} MHz", {t.freq_gfx_max_mirror})),
         ("Memory", "freq_uclk[0..3]", off("mem_dpm_freq"), 8, format!("{:?} MHz", {t.freq_uclk})),
         ("Memory", "mem_clk_div[0..3]", 0x65A, 4, format!("{:?}", {t.mem_clk_div})),
         ("Memory", "mem_vddci[0..3]", 0x66A, 8, format!("DPM3={} mV", {t.mem_vddci[3]}/4)),
