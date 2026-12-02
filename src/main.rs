@@ -502,7 +502,7 @@ impl eframe::App for PowerPlayApp {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let was_on = self.live_telemetry_on;
-                    ui.toggle_value(&mut self.live_telemetry_on, "Live Telemetry");
+                    crate::card_layout::macos_switch(ui, &mut self.live_telemetry_on, "Live Telemetry");
                     if !self.live_telemetry_on && was_on {
                         if let Some(stop) = self.telemetry_stop.take() {
                             stop.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -592,7 +592,7 @@ impl eframe::App for PowerPlayApp {
                         ui.small("Tick:");
                         changed |= ui.color_edit_button_srgba(&mut check).changed();
                         ui.separator();
-                        changed |= crate::ui_theme::green_checkbox(ui, &mut low_gpu, "Low GPU Mode").changed();
+                        changed |= crate::card_layout::macos_switch(ui, &mut low_gpu, "Low GPU Mode").changed();
 
                         if changed {
                             crate::ui_theme::apply_full_theme(ctx, alpha, accent, base, text, check, low_gpu);
