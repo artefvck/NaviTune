@@ -175,34 +175,34 @@ impl Tab {
         }
     }
 
-    fn search_entries() -> &'static [(Tab, &'static str, &'static str)] {
+    fn search_entries() -> &'static [(Tab, &'static str, &'static str, &'static str)] {
         &[
-            (Tab::Features, "VCN_PG (Bit 22 — RX 6600 500 MHz Fix)", "vcn_pg bit 22 500mhz rx6600 macos features"),
-            (Tab::Features, "FeaturesToRun (64-bit SMU Mask)", "featurestorun smu mask dpm gfxoff baco ds_gfxclk"),
-            (Tab::Features, "OverDrive 8 Capabilities (od_feature_flags)", "od8 overdrive capabilities flags"),
-            (Tab::OcLimits, "Max OD GFX / Memory Clock (MHz)", "od_gfx_max od_mem_max slider ceiling"),
-            (Tab::OcLimits, "Max OD Power Limit (+%)", "od_pwr_max power slider ceiling"),
-            (Tab::Power, "Socket Power Limit PPT0..PPT3 (W)", "ppt0 ppt1 ppt2 ppt3 socket power limit watt 0x32e"),
-            (Tab::Power, "TDC Current Limits GFX / Soc (A)", "tdc_limit_gfx tdc_limit_soc ampere 0x34e"),
-            (Tab::Power, "Core GFX / Soc Voltage Min & Max (mV)", "min_voltage_gfx max_voltage_gfx mv 0x3a6"),
-            (Tab::Power, "ULV Voltage Bounds & Memory VDDCI / MVDD", "ulv vddci mvdd memory voltage 0x380 0x66a"),
-            (Tab::Frequency, "GFX / SoC / FCLK Frequency Range (MHz)", "freq_gfx freq_soc freq_fclk infinity fabric"),
-            (Tab::Frequency, "Memory UCLK DPM 0..3 Clocks (MHz)", "freq_uclk dpm0 dpm3 memory clock 0x57e"),
-            (Tab::Frequency, "PCIe Gen Speed, Lane Count & LCLK", "pcie gen lanes lclk link 0x6f6"),
-            (Tab::Curve, "Static V/F Curve & AVFS Offset (a, b, c)", "static_volt_gfx static_volt_offset avfs 0x74e 0x7aa"),
-            (Tab::Curve, "Thermal Throttle Limits (Edge, Hotspot, Mem)", "temp_limit edge hotspot mem vr_gfx 0x356"),
-            (Tab::Curve, "DCBTC Droop Tolerance & GuardBand", "dcbtc dctol droop 0x7c2"),
-            (Tab::Fan, "Zero RPM Stop / Start Temperatures (°C)", "zero rpm fan_stop_temp fan_start_temp 0x6fe"),
-            (Tab::Fan, "5-Point Fan Curve & Max RPM / Min PWM", "fan curve pwm max rpm acoustic 0x716"),
-            (Tab::Calc, "Universal SMU Envelope & Droop Simulator", "calc simulator headroom 500mhz"),
-            (Tab::Classic, "Classic WattMan 3-Point V/F Curve Solver", "classic wattman 3 point lagrange"),
-            (Tab::More, "More Power Limits (PPT0..3, TDC & Tau)", "more power tau 0x336 0x352"),
-            (Tab::More, "Throttler Control (19-bit ThrottlerPolicy)", "throttler policy 0x38e 0x3a4"),
-            (Tab::More, "More Curve Settings (PerPartDroop, dBtcGb, VC BTC)", "dfll perpartdroop dbtcgb aginggb vc_btc 0x5ea 0x736 0x80e"),
-            (Tab::More, "DPM Debug Overrides (15-bit Mask)", "debug overrides 0x826"),
-            (Tab::More, "Safe Tune Presets (Quiet UV / Balanced OC)", "safe tune preset undervolt overclock"),
-            (Tab::More, "Cross-OS Deployment (macOS / Windows / Linux)", "advance macos opencore plist kext windows reg linux sysfs systemd"),
-            (Tab::Log, "Native Offset Map & VBIOS Checksum Audit", "native offset struct vbios psp checksum audit"),
+            (Tab::Features, "VCN_PG (Bit 22 — RX 6600 500 MHz Fix)", "vcn_pg bit 22 500mhz rx6600 macos features", "SMU Features"),
+            (Tab::Features, "FeaturesToRun (64-bit SMU Mask)", "featurestorun smu mask dpm gfxoff baco ds_gfxclk", "SMU Features"),
+            (Tab::Features, "OverDrive 8 Capabilities (od_feature_flags)", "od8 overdrive capabilities flags", "OverDrive"),
+            (Tab::OcLimits, "Max OD GFX / Memory Clock (MHz)", "od_gfx_max od_mem_max slider ceiling", "OverDrive"),
+            (Tab::OcLimits, "Max OD Power Limit (+%)", "od_pwr_max power slider ceiling", "OverDrive"),
+            (Tab::Power, "Socket Power Limit PPT0..PPT3 (W)", "ppt0 ppt1 ppt2 ppt3 socket power limit watt 0x32e", "Power"),
+            (Tab::Power, "TDC Current Limits GFX / Soc (A)", "tdc_limit_gfx tdc_limit_soc ampere 0x34e", "Current"),
+            (Tab::Power, "Core GFX / Soc Voltage Min & Max (mV)", "min_voltage_gfx max_voltage_gfx mv 0x3a6", "Core Voltage"),
+            (Tab::Power, "ULV Voltage Bounds & Memory VDDCI / MVDD", "ulv vddci mvdd memory voltage 0x380 0x66a", "Memory Voltage"),
+            (Tab::Frequency, "GFX / SoC / FCLK Frequency Range (MHz)", "freq_gfx freq_soc freq_fclk infinity fabric", "Clock Limits"),
+            (Tab::Frequency, "Memory UCLK DPM 0..3 Clocks (MHz)", "freq_uclk dpm0 dpm3 memory clock 0x57e", "Memory DPM"),
+            (Tab::Frequency, "PCIe Gen Speed, Lane Count & LCLK", "pcie gen lanes lclk link 0x6f6", "PCIe"),
+            (Tab::Curve, "Static V/F Curve & AVFS Offset (a, b, c)", "static_volt_gfx static_volt_offset avfs 0x74e 0x7aa", "Voltage Offset"),
+            (Tab::Curve, "Thermal Throttle Limits (Edge, Hotspot, Mem)", "temp_limit edge hotspot mem vr_gfx 0x356", "Thermal"),
+            (Tab::Curve, "DCBTC Droop Tolerance & GuardBand", "dcbtc dctol droop 0x7c2", "DCBTC"),
+            (Tab::Fan, "Zero RPM Stop / Start Temperatures (°C)", "zero rpm fan_stop_temp fan_start_temp 0x6fe", "Fan Settings"),
+            (Tab::Fan, "5-Point Fan Curve & Max RPM / Min PWM", "fan curve pwm max rpm acoustic 0x716", "Fan Curve"),
+            (Tab::Calc, "Universal SMU Envelope & Droop Simulator", "calc simulator headroom 500mhz", "Calculator"),
+            (Tab::Classic, "Classic WattMan 3-Point V/F Curve Solver", "classic wattman 3 point lagrange", "WattMan"),
+            (Tab::More, "More Power Limits (PPT0..3, TDC & Tau)", "more power tau 0x336 0x352", "MorePowerTool"),
+            (Tab::More, "Throttler Control (19-bit ThrottlerPolicy)", "throttler policy 0x38e 0x3a4", "MorePowerTool"),
+            (Tab::More, "More Curve Settings (PerPartDroop, dBtcGb, VC BTC)", "dfll perpartdroop dbtcgb aginggb vc_btc 0x5ea 0x736 0x80e", "MorePowerTool"),
+            (Tab::More, "DPM Debug Overrides (15-bit Mask)", "debug overrides 0x826", "MorePowerTool"),
+            (Tab::More, "Safe Tune Presets (Quiet UV / Balanced OC)", "safe tune preset undervolt overclock", "Safe Tune"),
+            (Tab::More, "Cross-OS Deployment (macOS / Windows / Linux)", "advance macos opencore plist kext windows reg linux sysfs systemd", "Advance"),
+            (Tab::Log, "Native Offset Map & VBIOS Checksum Audit", "native offset struct vbios psp checksum audit", "Log"),
         ]
     }
 
@@ -545,15 +545,15 @@ impl eframe::App for PowerPlayApp {
                             ui.add_space(4.0);
                         }
                         if !q_low.is_empty() {
-                            let field_hits: Vec<(Tab, &str)> = Tab::search_entries()
+                            let field_hits: Vec<(Tab, &str, &str)> = Tab::search_entries()
                                 .iter()
-                                .filter(|(tb, lbl, kw)| {
+                                .filter(|(tb, lbl, kw, _)| {
                                     if !self.raw_buffer.is_empty() && !cur_arch.supports_tab(4) && *tb == Tab::Curve {
                                         return false;
                                     }
                                     lbl.to_ascii_lowercase().contains(&q_low) || kw.contains(&q_low)
                                 })
-                                .map(|(tb, lbl, _)| (*tb, *lbl))
+                                .map(|(tb, lbl, _, card_kw)| (*tb, *lbl, *card_kw))
                                 .collect();
                             if !field_hits.is_empty() {
                                 ui.separator();
@@ -564,7 +564,7 @@ impl eframe::App for PowerPlayApp {
                                         .color(egui::Color32::from_rgb(142, 152, 170)),
                                 );
                                 ui.add_space(2.0);
-                                for (tb, lbl) in field_hits.into_iter().take(8) {
+                                for (tb, lbl, card_kw) in field_hits.into_iter().take(8) {
                                     let row_w = (ui.available_width() - 4.0).max(120.0);
                                     let btn = egui::Button::new(
                                         egui::RichText::new(format!("{} › {}", tb.sidebar_label(), lbl)).size(11.3),
@@ -574,7 +574,11 @@ impl eframe::App for PowerPlayApp {
                                     .min_size(egui::vec2(row_w, 24.0));
                                     if ui.add(btn).clicked() {
                                         self.active_tab = tb;
-                                        ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_search_jump_banner"), format!("{} › {}", tb.sidebar_label(), lbl)));
+                                        ctx.data_mut(|d| {
+                                            d.insert_temp(egui::Id::new("macos_search_jump_banner"), format!("{} › {}", tb.sidebar_label(), lbl));
+                                            d.insert_temp(egui::Id::new("macos_search_target_card"), card_kw.to_string());
+                                            d.insert_temp(egui::Id::new("macos_search_scroll_once"), true);
+                                        });
                                     }
                                 }
                             }
@@ -821,7 +825,10 @@ impl eframe::App for PowerPlayApp {
                             egui::RichText::new(format!("🔎 {}", jump_txt)).small().strong(),
                         );
                         if ui.small_button("✕").clicked() {
-                            ctx.data_mut(|d| d.remove::<String>(jump_id));
+                            ctx.data_mut(|d| {
+                                d.remove::<String>(jump_id);
+                                d.remove::<String>(egui::Id::new("macos_search_target_card"));
+                            });
                         }
                     }
                 });
