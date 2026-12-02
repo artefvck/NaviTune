@@ -1,10 +1,10 @@
 use crate::PowerPlayApp;
 use eframe::egui::{self, Color32, Margin, Rounding, Shadow, Stroke};
 
-pub const DEFAULT_ACCENT: Color32 = Color32::from_rgb(42, 130, 218);
-pub const DEFAULT_GLASS_BASE: Color32 = Color32::from_rgb(35, 38, 41);
-pub const DEFAULT_TEXT_COLOR: Color32 = Color32::from_rgb(239, 240, 241);
-pub const DEFAULT_CHECK_COLOR: Color32 = Color32::from_rgb(61, 174, 233);
+pub const DEFAULT_ACCENT: Color32 = Color32::from_rgb(10, 132, 255);
+pub const DEFAULT_GLASS_BASE: Color32 = Color32::from_rgb(26, 29, 36);
+pub const DEFAULT_TEXT_COLOR: Color32 = Color32::from_rgb(238, 241, 246);
+pub const DEFAULT_CHECK_COLOR: Color32 = Color32::from_rgb(48, 209, 88);
 
 #[derive(Clone, Copy)]
 pub struct ThemePreset {
@@ -18,20 +18,28 @@ pub struct ThemePreset {
 
 pub const THEME_PRESETS: &[ThemePreset] = &[
     ThemePreset {
-        name: "Dark",
-        alpha: 0.96,
-        accent: Color32::from_rgb(42, 130, 218),
-        base: Color32::from_rgb(35, 38, 41),
-        text: Color32::from_rgb(239, 240, 241),
-        check: Color32::from_rgb(61, 174, 233),
+        name: "Sequoia Dark",
+        alpha: 0.92,
+        accent: Color32::from_rgb(10, 132, 255),
+        base: Color32::from_rgb(26, 29, 36),
+        text: Color32::from_rgb(238, 241, 246),
+        check: Color32::from_rgb(48, 209, 88),
     },
     ThemePreset {
-        name: "Light",
-        alpha: 0.98,
+        name: "Radeon Midnight",
+        alpha: 0.94,
+        accent: Color32::from_rgb(237, 28, 36),
+        base: Color32::from_rgb(22, 23, 29),
+        text: Color32::from_rgb(242, 243, 247),
+        check: Color32::from_rgb(255, 159, 10),
+    },
+    ThemePreset {
+        name: "macOS Daylight",
+        alpha: 0.96,
         accent: Color32::from_rgb(0, 122, 255),
-        base: Color32::from_rgb(242, 242, 247),
-        text: Color32::from_rgb(28, 28, 30),
-        check: Color32::from_rgb(0, 122, 255),
+        base: Color32::from_rgb(242, 244, 248),
+        text: Color32::from_rgb(28, 30, 35),
+        check: Color32::from_rgb(40, 205, 65),
     },
     ThemePreset {
         name: "Dracula",
