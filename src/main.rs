@@ -704,7 +704,12 @@ impl eframe::App for PowerPlayApp {
                     theme_open = !theme_open;
                     ctx.data_mut(|d| d.insert_temp(id_open, theme_open));
                 }
-                if ui.add_sized([66.0, 22.0], egui::Button::new("Sidebar").selected(sb_on)).on_hover_text("Toggle macOS System Settings Sidebar vs Classic Top Tabs").clicked() {
+                let sb_fill = if sb_on { egui::Color32::from_rgba_unmultiplied(150, 162, 185, 42) } else { egui::Color32::TRANSPARENT };
+                let sb_btn = egui::Button::new(egui::RichText::new("Sidebar").size(12.0))
+                    .fill(sb_fill)
+                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgba_unmultiplied(150, 162, 185, 75)))
+                    .rounding(egui::Rounding::same(6.0));
+                if ui.add_sized([66.0, 22.0], sb_btn).on_hover_text("Toggle macOS System Settings Sidebar vs Classic Top Tabs").clicked() {
                     sb_on = !sb_on;
                     ctx.data_mut(|d| d.insert_temp(egui::Id::new("macos_sidebar_enabled"), sb_on));
                 }
